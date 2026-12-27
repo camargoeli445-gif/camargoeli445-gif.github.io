@@ -1,14 +1,8 @@
-[
-  {
-    "relation": [
-      "delegate_permission/common.handle_all_urls"
-    ],
-    "target": {
-      "namespace": "android_app",
-      "package_name": "app.netlify.smc_analyze.twa",
-      "sha256_cert_fingerprints": [
-        "E2:71:C9:B0:2F:79:C0:63:4C:33:E7:5C:07:20:E3:0C:12:22:2A:B8:5D:19:23:30:D8:F3:E7:3F:EE:C5:17:EE"
-      ]
-    }
-  }
-]
+[{
+      "relation": ["delegate_permission/common.handle_all_urls"],
+      "target": {
+        "namespace": "android_app",
+        "package_name": "io.github.camargoeli445_gif.twa",
+        "sha256_cert_fingerprints": ["A9:78:C3:B0:60:DE:83:67:A4:D3:4F:95:E6:67:F2:FD:CB:8A:C9:55:F2:8D:8D:67:19:AA:99:F1:15:66:E5:2F"]
+      }
+    }]
