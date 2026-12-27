@@ -731,7 +731,7 @@
             <span id="topBarTitle">Mercado Futures</span>
             <span id="topSourceBadge" class="badge badge-gold">USDT-M</span>
           </div>
-          <div id="topBarSub" class="top-sub">SMC Sniper + VPVR Engine · v1.6</div>
+          <div id="topBarSub" class="top-sub">SMC Sniper + VPVR Engine · v1.6.1</div>
         </div>
       </div>
       <div class="top-actions">
@@ -1090,7 +1090,7 @@
         <!-- Empty State -->
         <div id="analysisEmpty" class="card empty-state">
           <div style="font-size:28px;margin-bottom:6px">🧭</div>
-          <strong style="color:var(--text-main);display:block;margin-bottom:4px">Motor Sniper + VPVR SMC v1.6 listo</strong>
+          <strong style="color:var(--text-main);display:block;margin-bottom:4px">Motor Sniper + VPVR SMC v1.6.1 listo</strong>
           <p style="font-size:12.5px">Auditoría milimétrica en <strong>5 temporalidades (1D · 4H · 1H · 15m · 5m)</strong> con <strong>PDH/PDL, Rango Asia, VWAP, CVD Order Flow, Open Interest, Ratio L/S, Divergencias RSI, Breakers, Bollinger Squeeze</strong> y <strong>Razonamiento Profundo (Thinking)</strong> en Gemini IA.</p>
         </div>
 
@@ -1180,7 +1180,7 @@
             </div>
           </div>
           <div class="field" style="margin-bottom:9px">
-            <label for="selectModel">Modelo Gemini (solo modelos de texto/análisis)</label>
+            <label id="lblSelectModel" for="selectModel">Modelo Gemini (solo modelos aptos para análisis)</label>
             <select id="selectModel" class="select-box">
               <option value="gemini-3-flash-preview">gemini-3-flash-preview (Rápido — Recomendado)</option>
               <option value="gemini-2.5-pro">gemini-2.5-pro (Máxima profundidad SMC)</option>
@@ -1233,7 +1233,7 @@
           <div class="setting-row">
             <div class="setting-info">
               <strong>Versión instalada</strong>
-              <span>SMC Top-Down Analyzer v1.6 VPVR & Full Chart</span>
+              <span>SMC Top-Down Analyzer v1.6.1 Smart Models</span>
             </div>
             <button id="btnForceReload" class="btn" style="padding:6px 10px;font-size:11.5px">Buscar actualización</button>
           </div>
@@ -1259,6 +1259,7 @@
     const LS = {
       API_KEY: 'smc_pwa_api_key',
       MODEL: 'smc_pwa_model',
+      MODELS_CACHE: 'smc_pwa_detected_models',
       FAVS: 'smc_pwa_favs',
       HISTORY: 'smc_pwa_history',
       CAPITAL: 'smc_pwa_capital',
@@ -1274,7 +1275,7 @@
       DEEP_THINK: 'smc_pwa_deep_think'
     };
 
-    const INVALID_MODEL_RE = /(tts|audio|image|imagen|veo|embedding|aqa|robotics|learnlm|computer-use|live|native-audio|transcribe|whisper)/i;
+    const INVALID_MODEL_RE = /(tts|audio|image|imagen|veo|video|embedding|aqa|robotics|learnlm|computer-use|live|native-audio|transcribe|whisper|speech|deep-research|nano|bison|gecko|vision|gemma|gemini-1\.0)/i;
 
     const state = {
       activeTab: 'market',
@@ -1401,6 +1402,7 @@
       } else if (tab === 'settings') {
         renderHistoryList();
         syncSettingsUI();
+        autoRefreshModelsIfNeeded();
       }
       resetPolling();
     }
@@ -3890,15 +3892,64 @@
       });
     }
 
-    async function detectGeminiModels(apiKey) {
-      const url = `https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(apiKey)}`;
-      const resp = await fetch(url);
-      const data = await resp.json();
-      if (!resp.ok) throw new Error(data.error ? data.error.message : 'HTTP ' + resp.status);
-      return (data.models || [])
+    function sortGeminiModels(models) {
+      const scoreModel = (name) => {
+        const lower = name.toLowerCase();
+        const verMatch = lower.match(/gemini-(\d+)(?:\.(\d+))?/);
+        const major = verMatch ? parseInt(verMatch[1], 10) : 0;
+        const minor = verMatch && verMatch[2] ? parseInt(verMatch[2], 10) : 0;
+        let score = major * 1000 + minor * 100;
+        if (lower.includes('-pro')) score += 45;
+        else if (lower.includes('-flash') && !lower.includes('lite')) score += 40;
+        else if (lower.includes('lite')) score += 20;
+        if (lower.includes('latest')) score += 8;
+        if (/\d{2}-\d{2}|-00\d$|exp/.test(lower)) score -= 12;
+        if (lower.includes('preview')) score -= 3;
+        return score;
+      };
+      return Array.from(new Set(models)).sort((a, b) => scoreModel(b) - scoreModel(a) || a.localeCompare(b));
+    }
+
+    function loadCachedGeminiModels() {
+      try {
+        const raw = JSON.parse(localStorage.getItem(LS.MODELS_CACHE) || '[]');
+        if (!Array.isArray(raw)) return [];
+        return sortGeminiModels(raw.filter(m => typeof m === 'string' && /^gemini-/i.test(m) && !INVALID_MODEL_RE.test(m)));
+      } catch {
+        return [];
+      }
+    }
+
+    function saveCachedGeminiModels(models) {
+      const clean = sortGeminiModels((models || []).filter(m => typeof m === 'string' && /^gemini-/i.test(m) && !INVALID_MODEL_RE.test(m)));
+      localStorage.setItem(LS.MODELS_CACHE, JSON.stringify(clean));
+      return clean;
+    }
+
+    async function detectGeminiModels(apiKey, withStats = false) {
+      let allRaw = [];
+      let pageToken = '';
+      for (let page = 0; page < 4; page++) {
+        const url = `https://generativelanguage.googleapis.com/v1beta/models?pageSize=100&key=${encodeURIComponent(apiKey)}${pageToken ? '&pageToken=' + encodeURIComponent(pageToken) : ''}`;
+        const resp = await fetch(url);
+        const data = await resp.json();
+        if (!resp.ok) throw new Error(data.error ? data.error.message : 'HTTP ' + resp.status);
+        if (Array.isArray(data.models)) allRaw = allRaw.concat(data.models);
+        if (!data.nextPageToken) break;
+        pageToken = data.nextPageToken;
+      }
+
+      const genContentNames = allRaw
         .filter(m => Array.isArray(m.supportedGenerationMethods) && m.supportedGenerationMethods.includes('generateContent'))
-        .map(m => m.name.replace(/^models\//, ''))
-        .filter(n => n.includes('gemini') && !INVALID_MODEL_RE.test(n));
+        .map(m => m.name.replace(/^models\//, ''));
+
+      const valid = sortGeminiModels(
+        genContentNames.filter(n => /^gemini-/i.test(n) && !INVALID_MODEL_RE.test(n))
+      );
+      const discarded = Math.max(0, allRaw.length - valid.length);
+      saveCachedGeminiModels(valid);
+
+      return withStats ? { valid, totalRaw: allRaw.length, discarded } : valid;
     }
 
     async function callGemini(apiKey, model, systemInstruction, parts, enableThinking = true) {
@@ -4585,30 +4636,72 @@ Todos los campos price, entryPrice, sl, tp1, tp2, tp3 deben ser números puros (
     function showError(msg) { $('errorText').textContent = msg; $('errorBanner').classList.add('show'); }
     function hideError() { $('errorBanner').classList.remove('show'); }
 
+    function formatModelOptionLabel(m) {
+      const lower = m.toLowerCase();
+      if (lower.includes('-pro') && /(2\.5|3)/.test(lower) && !/\d{2}-\d{2}/.test(lower)) {
+        return `${m} (Máxima profundidad SMC)`;
+      }
+      if (lower === 'gemini-3-flash-preview' || lower === 'gemini-2.5-flash') {
+        return `${m} (Rápido — Recomendado)`;
+      }
+      if (lower.includes('lite')) {
+        return `${m} (Ultra ligero)`;
+      }
+      if (lower.includes('latest')) {
+        return `${m} (Alias actualizado)`;
+      }
+      return m;
+    }
+
     function populateModelSelect(models, current) {
       const sel = $('selectModel');
       const defaults = ['gemini-3-flash-preview', 'gemini-2.5-pro', 'gemini-2.5-flash', 'gemini-2.0-flash'];
-      const cleaned = (models || []).filter(m => !INVALID_MODEL_RE.test(m));
-      const merged = Array.from(new Set([...cleaned, ...defaults]));
-      sel.innerHTML = merged.map(m => {
-        const label = m === 'gemini-2.5-pro' ? `${m} (Máxima profundidad SMC)` : m === 'gemini-3-flash-preview' ? `${m} (Rápido — Recomendado)` : m;
-        return `<option value="${escapeHtml(m)}">${escapeHtml(label)}</option>`;
-      }).join('');
-      if (current && merged.includes(current)) sel.value = current;
+      const detected = sortGeminiModels((models || []).filter(m => /^gemini-/i.test(m) && !INVALID_MODEL_RE.test(m)));
+      const list = detected.length ? detected : defaults;
+      const finalList = (current && !INVALID_MODEL_RE.test(current) && !list.includes(current))
+        ? [current, ...list]
+        : list;
+
+      sel.innerHTML = finalList.map(m => `<option value="${escapeHtml(m)}">${escapeHtml(formatModelOptionLabel(m))}</option>`).join('');
+      if (current && finalList.includes(current)) {
+        sel.value = current;
+      } else if (finalList.length) {
+        sel.value = finalList[0];
+      }
+
+      const lbl = $('lblSelectModel');
+      if (lbl) {
+        lbl.textContent = detected.length
+          ? `Modelo Gemini (${detected.length} aptos detectados en tu cuenta)`
+          : 'Modelo Gemini (toca "Probar y detectar" para cargar los tuyos)';
+      }
     }
 
-    function syncSettingsUI() {
+    function syncSettingsUI(overrideModels = null) {
       const k = (localStorage.getItem(LS.API_KEY) || '').trim();
-      let savedModel = localStorage.getItem(LS.MODEL) || 'gemini-3-flash-preview';
+      const cached = Array.isArray(overrideModels) ? overrideModels : loadCachedGeminiModels();
+      let savedModel = localStorage.getItem(LS.MODEL) || (cached[0] || 'gemini-3-flash-preview');
       if (INVALID_MODEL_RE.test(savedModel)) {
-        savedModel = 'gemini-3-flash-preview';
+        savedModel = cached[0] || 'gemini-3-flash-preview';
         localStorage.setItem(LS.MODEL, savedModel);
       }
       $('inputApiKey').value = k;
-      populateModelSelect([], savedModel);
+      populateModelSelect(cached, savedModel);
       const badge = $('apiSavedBadge');
-      badge.textContent = k ? 'Clave guardada' : 'Sin clave';
+      badge.textContent = k ? (cached.length ? `Clave OK · ${cached.length} modelos` : 'Clave guardada') : 'Sin clave';
       badge.className = 'badge ' + (k ? 'badge-green' : '');
+    }
+
+    async function autoRefreshModelsIfNeeded() {
+      const k = (localStorage.getItem(LS.API_KEY) || '').trim();
+      if (!k || loadCachedGeminiModels().length > 0) return;
+      try {
+        const res = await detectGeminiModels(k, true);
+        if (res.valid.length) {
+          syncSettingsUI(res.valid);
+          $('apiTestStatus').innerHTML = `<span class="text-green">✅ Detectados automáticamente ${res.valid.length} modelos aptos para análisis (${res.discarded} descartados).</span>`;
+        }
+      } catch {}
     }
 
     function updateHistoryBadge() { $('historyCount').textContent = state.history.length; }
@@ -4944,8 +5037,9 @@ Todos los campos price, entryPrice, sl, tp1, tp2, tp3 deben ser números puros (
 
     $('btnClearApi').addEventListener('click', () => {
       localStorage.removeItem(LS.API_KEY);
-      syncSettingsUI();
-      $('apiTestStatus').innerHTML = '<span class="text-dim">Clave borrada del dispositivo.</span>';
+      localStorage.removeItem(LS.MODELS_CACHE);
+      syncSettingsUI([]);
+      $('apiTestStatus').innerHTML = '<span class="text-dim">Clave y caché de modelos borrados del dispositivo.</span>';
     });
 
     $('btnTestApi').addEventListener('click', async () => {
@@ -4954,18 +5048,22 @@ Todos los campos price, entryPrice, sl, tp1, tp2, tp3 deben ser números puros (
         $('apiTestStatus').innerHTML = '<span class="text-red">Pega primero tu API Key (AQ. o AIza...).</span>';
         return;
       }
-      $('apiTestStatus').innerHTML = '<span class="text-gold">Consultando modelos de análisis compatibles...</span>';
+      $('apiTestStatus').innerHTML = '<span class="text-gold">Consultando a Gemini los modelos disponibles y filtrando los no aptos...</span>';
       try {
-        const models = await detectGeminiModels(k);
+        const { valid, discarded } = await detectGeminiModels(k, true);
+        if (!valid.length) {
+          throw new Error('Tu API Key respondió, pero no devolvió modelos Gemini de texto compatibles.');
+        }
         const current = localStorage.getItem(LS.MODEL);
-        const keepCurrent = current && models.includes(current) && !INVALID_MODEL_RE.test(current);
-        const best = keepCurrent ? current : (models.find(m => m.includes('gemini-3-flash')) || models.find(m => m.includes('flash')) || models[0]);
-        populateModelSelect(models, best);
+        const keepCurrent = current && valid.includes(current) && !INVALID_MODEL_RE.test(current);
+        const best = keepCurrent
+          ? current
+          : (valid.find(m => m === 'gemini-3-flash-preview') || valid.find(m => m === 'gemini-2.5-pro') || valid.find(m => m.includes('flash') && !m.includes('lite')) || valid[0]);
         localStorage.setItem(LS.API_KEY, k);
         if (best) localStorage.setItem(LS.MODEL, best);
-        syncSettingsUI();
+        syncSettingsUI(valid);
         haptic(15);
-        $('apiTestStatus').innerHTML = `<span class="text-green">✅ Conexión OK (${models.length} modelos compatibles). Activo: <b>${escapeHtml(best)}</b></span>`;
+        $('apiTestStatus').innerHTML = `<span class="text-green">✅ Conexión OK: <b>${valid.length} modelos aptos</b> cargados en el selector (${discarded} descartados por ser voz/audio/imagen/incompatibles). Activo: <b>${escapeHtml(best)}</b></span>`;
       } catch (err) {
         $('apiTestStatus').innerHTML = `<span class="text-red">❌ Error: ${escapeHtml(err.message)}</span>`;
       }
