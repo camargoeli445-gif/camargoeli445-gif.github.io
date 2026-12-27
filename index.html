@@ -731,7 +731,7 @@
             <span id="topBarTitle">Mercado Futures</span>
             <span id="topSourceBadge" class="badge badge-gold">USDT-M</span>
           </div>
-          <div id="topBarSub" class="top-sub">SMC Sniper + VPVR Engine · v1.6.1</div>
+          <div id="topBarSub" class="top-sub">SMC Sniper + VPVR Engine · v1.6.2</div>
         </div>
       </div>
       <div class="top-actions">
@@ -1090,7 +1090,7 @@
         <!-- Empty State -->
         <div id="analysisEmpty" class="card empty-state">
           <div style="font-size:28px;margin-bottom:6px">🧭</div>
-          <strong style="color:var(--text-main);display:block;margin-bottom:4px">Motor Sniper + VPVR SMC v1.6.1 listo</strong>
+          <strong style="color:var(--text-main);display:block;margin-bottom:4px">Motor Sniper + VPVR SMC v1.6.2 listo</strong>
           <p style="font-size:12.5px">Auditoría milimétrica en <strong>5 temporalidades (1D · 4H · 1H · 15m · 5m)</strong> con <strong>PDH/PDL, Rango Asia, VWAP, CVD Order Flow, Open Interest, Ratio L/S, Divergencias RSI, Breakers, Bollinger Squeeze</strong> y <strong>Razonamiento Profundo (Thinking)</strong> en Gemini IA.</p>
         </div>
 
@@ -1203,10 +1203,20 @@
           <div class="setting-row">
             <div class="setting-info">
               <strong>Razonamiento Profundo IA (Modo Sniper)</strong>
-              <span>Activa pensamiento paso a paso (Thinking) en modelos Gemini 2.5/3 antes de emitir el plan</span>
+              <span>Activa pensamiento paso a paso (Thinking) en modelos Gemini 2.5, 3 y 4 antes de emitir el plan</span>
             </div>
             <label class="toggle">
               <input type="checkbox" id="chkDeepThink" checked />
+              <span class="toggle-slider"></span>
+            </label>
+          </div>
+          <div class="setting-row">
+            <div class="setting-info">
+              <strong>Auto-respaldo inteligente (503 / 429)</strong>
+              <span>Reintenta si hay saturación (503) y salta solo a otro modelo apto si falla o tiene cuota 0</span>
+            </div>
+            <label class="toggle">
+              <input type="checkbox" id="chkAutoFallback" checked />
               <span class="toggle-slider"></span>
             </label>
           </div>
@@ -1233,7 +1243,7 @@
           <div class="setting-row">
             <div class="setting-info">
               <strong>Versión instalada</strong>
-              <span>SMC Top-Down Analyzer v1.6.1 Smart Models</span>
+              <span>SMC Top-Down Analyzer v1.6.2 Auto-Respaldo + G4 Thinking</span>
             </div>
             <button id="btnForceReload" class="btn" style="padding:6px 10px;font-size:11.5px">Buscar actualización</button>
           </div>
@@ -1272,7 +1282,8 @@
       INTERVAL: 'smc_pwa_interval',
       AUTO_ANALYZE: 'smc_pwa_auto_analyze',
       HAPTICS: 'smc_pwa_haptics',
-      DEEP_THINK: 'smc_pwa_deep_think'
+      DEEP_THINK: 'smc_pwa_deep_think',
+      AUTO_FALLBACK: 'smc_pwa_auto_fallback'
     };
 
     const INVALID_MODEL_RE = /(tts|audio|image|imagen|veo|video|embedding|aqa|robotics|learnlm|computer-use|live|native-audio|transcribe|whisper|speech|deep-research|nano|bison|gecko|vision|gemma|gemini-1\.0)/i;
@@ -3773,7 +3784,7 @@
 
       const result = {
         symbol: sym,
-        source: 'Motor Sniper + VPVR v1.6',
+        source: 'Motor Sniper + VPVR v1.6.2',
         timestamp: new Date().toLocaleString(),
         price: p,
         bias: macroBias,
@@ -3809,7 +3820,7 @@
       renderAnalysis(result, true);
       if (goToAnalysisTab) switchTab('analysis', true);
       haptic(15);
-      showToast('Análisis Sniper + VPVR v1.6 listo');
+      showToast('Análisis Sniper + VPVR v1.6.2 listo');
     }
 
     // ==================== GEMINI IA SNIPER ENGINE (DEEP REASONING + AUDIT) ====================
@@ -3899,10 +3910,12 @@
         const major = verMatch ? parseInt(verMatch[1], 10) : 0;
         const minor = verMatch && verMatch[2] ? parseInt(verMatch[2], 10) : 0;
         let score = major * 1000 + minor * 100;
-        if (lower.includes('-pro')) score += 45;
-        else if (lower.includes('-flash') && !lower.includes('lite')) score += 40;
+        if (lower.includes('helium')) score += 60;
+        else if (lower.includes('-pro')) score += 45;
+        else if (lower.includes('-flash') && !lower.includes('lite')) score += 42;
         else if (lower.includes('lite')) score += 20;
         if (lower.includes('latest')) score += 8;
+        if (lower.includes('customtools')) score -= 35;
         if (/\d{2}-\d{2}|-00\d$|exp/.test(lower)) score -= 12;
         if (lower.includes('preview')) score -= 3;
         return score;
@@ -3952,9 +3965,61 @@
       return withStats ? { valid, totalRaw: allRaw.length, discarded } : valid;
     }
 
+    const sleepMs = (ms) => new Promise(resolve => setTimeout(resolve, ms));
+
+    function buildGeminiFallbackChain(primaryModel, availableModels) {
+      const preferredOrder = [
+        'gemini-4-helium',
+        'gemini-3.8-flash',
+        'gemini-3.7-flash',
+        'gemini-3.6-flash',
+        'gemini-3.5-flash',
+        'gemini-3-flash-preview',
+        'gemini-2.5-flash',
+        'gemini-3.5-flash-lite',
+        'gemini-3.1-flash-lite',
+        'gemini-2.5-flash-lite',
+        'gemini-2.0-flash',
+        'gemini-3.1-pro-preview',
+        'gemini-2.5-pro'
+      ];
+      const pool = Array.isArray(availableModels) && availableModels.length
+        ? availableModels.filter(m => m !== primaryModel && !/customtools/i.test(m))
+        : preferredOrder.filter(m => m !== primaryModel);
+
+      const ordered = [];
+      preferredOrder.forEach(m => {
+        if (m !== primaryModel && pool.includes(m) && !ordered.includes(m)) ordered.push(m);
+      });
+      pool.forEach(m => {
+        if (!ordered.includes(m) && /(flash|helium)/i.test(m)) ordered.push(m);
+      });
+      pool.forEach(m => {
+        if (!ordered.includes(m) && /-pro/i.test(m)) ordered.push(m);
+      });
+      return ordered.slice(0, 5);
+    }
+
+    function formatFriendlyGeminiError(err, triedModels = []) {
+      const triedStr = triedModels.length ? `\nModelos intentados: ${triedModels.join(' → ')}` : '';
+      if (err.status === 401 || err.status === 403) {
+        return `Tu API Key de Google AI Studio fue rechazada o no tiene permisos (HTTP ${err.status}). Revisa tu clave en Ajustes.`;
+      }
+      if (err.isFreeLimitZero) {
+        return `Cuota gratuita en 0 (limit: 0) para ${err.model || 'este modelo'} en el plan Free Tier de la API. Activa "Auto-respaldo inteligente" o cambia en Ajustes a gemini-4-helium / gemini-3.8-flash / gemini-2.5-flash.${triedStr}`;
+      }
+      if (err.status === 429) {
+        return `Límite de cuota temporal alcanzado en la API gratuita (HTTP 429). Espera unos segundos o usa el Motor Local SMC Pro mientras se libera la cuota.${triedStr}`;
+      }
+      if (err.isOverloaded) {
+        return `Alta demanda temporal en los servidores de Google (HTTP ${err.status}). Reintenta en 15–30 segundos o usa el Motor Local SMC Pro.${triedStr}`;
+      }
+      return `${err.message || String(err)}${triedStr}`;
+    }
+
     async function callGemini(apiKey, model, systemInstruction, parts, enableThinking = true) {
       const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
-      const supportsThinking = /(gemini-2\.5|gemini-3)/i.test(model) && !/lite/i.test(model);
+      const supportsThinking = /(gemini-2\.5|gemini-3|gemini-4)/i.test(model) && !/lite/i.test(model);
 
       const buildBody = (useThinking) => {
         const genCfg = {
@@ -3971,43 +4036,51 @@
         };
       };
 
+      let usedThinking = Boolean(enableThinking && supportsThinking);
       let resp = await fetch(url, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(buildBody(enableThinking))
+        body: JSON.stringify(buildBody(usedThinking))
       });
-      let data = await resp.json();
+      let data = await resp.json().catch(() => ({}));
 
-      // Silent graceful fallback if a specific model preview rejects thinkingConfig
-      if (!resp.ok && resp.status === 400 && enableThinking && supportsThinking && /thinking/i.test(JSON.stringify(data))) {
+      // Graceful fallback if a specific model rejects thinkingConfig
+      if (!resp.ok && resp.status === 400 && usedThinking && /thinking/i.test(JSON.stringify(data))) {
+        usedThinking = false;
         resp = await fetch(url, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(buildBody(false))
         });
-        data = await resp.json();
+        data = await resp.json().catch(() => ({}));
       }
 
       if (!resp.ok) {
-        const err = new Error(`HTTP ${resp.status}: ${JSON.stringify(data)}`);
+        const rawTxt = JSON.stringify(data);
+        const err = new Error(`HTTP ${resp.status}: ${rawTxt}`);
         err.status = resp.status;
+        err.model = model;
+        err.isFreeLimitZero = (resp.status === 429 && /limit:\s*0/i.test(rawTxt));
+        err.isRateLimit = (resp.status === 429);
+        err.isOverloaded = (resp.status === 503 || resp.status === 500 || resp.status === 504);
         throw err;
       }
+
       const resParts = data.candidates?.[0]?.content?.parts || [];
       const textPart = [...resParts].reverse().find(p => p.text && !p.thought) || resParts[0];
       const txt = textPart?.text || '';
       const clean = txt.replace(/^```json\s*/i, '').replace(/```$/i, '').trim();
-      return JSON.parse(clean);
+      return { parsed: JSON.parse(clean), usedThinking };
     }
 
     async function runGeminiAnalysis() {
       hideError();
       switchTab('analysis', true);
       const apiKey = (localStorage.getItem(LS.API_KEY) || '').trim();
-      let model = localStorage.getItem(LS.MODEL) || 'gemini-3-flash-preview';
-      if (INVALID_MODEL_RE.test(model)) {
-        model = 'gemini-3-flash-preview';
-        localStorage.setItem(LS.MODEL, model);
+      let primaryModel = localStorage.getItem(LS.MODEL) || 'gemini-4-helium';
+      if (INVALID_MODEL_RE.test(primaryModel)) {
+        primaryModel = 'gemini-4-helium';
+        localStorage.setItem(LS.MODEL, primaryModel);
       }
 
       if (!apiKey) {
@@ -4017,6 +4090,7 @@
 
       const style = $('selectEntryStyle').value;
       const deepThink = $('chkDeepThink').checked;
+      const autoFallback = $('chkAutoFallback').checked;
       const userMargin = parseFloat($('inputMargin').value) || 1.3;
       const userLev = parseInt($('inputLeverage').value, 10) || 10;
 
@@ -4165,27 +4239,68 @@ Todos los campos price, entryPrice, sl, tp1, tp2, tp3 deben ser números puros (
 
       const btn = $('btnAnalyzeGemini');
       btn.disabled = true;
-      btn.textContent = deepThink ? '🧠 Auditoría Sniper profunda con Gemini...' : '⏳ Analizando estructura con Gemini...';
+      btn.textContent = deepThink ? `🧠 Auditoría Sniper (${primaryModel})...` : `⏳ Analizando (${primaryModel})...`;
 
+      const triedModels = [primaryModel];
       try {
-        let parsed;
+        let resultObj = null;
+        let usedModel = primaryModel;
+        let fallbackReason = '';
+        let lastErr = null;
+
+        // 1. Primary attempt (+1 automatic retry if temporary HTTP 503 high demand)
         try {
-          parsed = await callGemini(apiKey, model, systemInstruction, parts, deepThink);
+          resultObj = await callGemini(apiKey, primaryModel, systemInstruction, parts, deepThink);
         } catch (err) {
-          if (err.status === 404 || err.status === 400) {
-            showToast('Detectando modelo de texto compatible...');
-            const activeModels = await detectGeminiModels(apiKey);
-            const fallback = activeModels.find(m => m.includes('gemini-3-flash')) || activeModels.find(m => m.includes('2.5-pro')) || activeModels.find(m => m.includes('flash')) || activeModels[0];
-            if (!fallback) throw err;
-            model = fallback;
-            localStorage.setItem(LS.MODEL, model);
-            populateModelSelect(activeModels, model);
-            parsed = await callGemini(apiKey, model, systemInstruction, parts, deepThink);
-          } else {
-            throw err;
+          lastErr = err;
+          if (err.isOverloaded) {
+            btn.textContent = `⏳ ${primaryModel} saturado (503). Reintentando...`;
+            await sleepMs(2200);
+            try {
+              resultObj = await callGemini(apiKey, primaryModel, systemInstruction, parts, deepThink);
+              lastErr = null;
+            } catch (retryErr) {
+              lastErr = retryErr;
+            }
           }
         }
-        parsed.source = `Gemini Sniper IA (${model}${deepThink ? ' · Thinking' : ''})`;
+
+        // 2. Smart Auto-Fallback on 503 / 429 / 404 / 400
+        if (!resultObj && lastErr) {
+          const canFallback = autoFallback && (lastErr.isOverloaded || lastErr.isRateLimit || lastErr.status === 404 || lastErr.status === 400);
+          if (!canFallback) throw lastErr;
+
+          fallbackReason = lastErr.isFreeLimitZero ? 'cuota 0' : (lastErr.isOverloaded ? 'saturado 503' : `HTTP ${lastErr.status}`);
+          let available = loadCachedGeminiModels();
+          if (!available.length) {
+            try { available = await detectGeminiModels(apiKey); } catch {}
+          }
+          const fallbacks = buildGeminiFallbackChain(primaryModel, available);
+
+          for (const fbModel of fallbacks) {
+            triedModels.push(fbModel);
+            btn.textContent = `🔄 ${primaryModel} (${fallbackReason}) → ${fbModel}...`;
+            try {
+              resultObj = await callGemini(apiKey, fbModel, systemInstruction, parts, deepThink);
+              usedModel = fbModel;
+              // Permanently switch stored model ONLY if the previous one gave 404 (deprecated/not found)
+              if (lastErr.status === 404) {
+                localStorage.setItem(LS.MODEL, fbModel);
+                syncSettingsUI(available.length ? available : null);
+              }
+              break;
+            } catch (fbErr) {
+              lastErr = fbErr;
+              if (fbErr.status === 401 || fbErr.status === 403) throw fbErr;
+            }
+          }
+
+          if (!resultObj) throw lastErr;
+        }
+
+        const { parsed, usedThinking } = resultObj;
+        const usedFallback = usedModel !== primaryModel;
+        parsed.source = `Gemini Sniper IA (${usedModel}${usedThinking ? ' · Thinking' : ''}${usedFallback ? ' · Respaldo auto' : ''})`;
         parsed.timestamp = new Date().toLocaleString();
         if (!parsed.btcVerdict) parsed.btcVerdict = btcF.status;
         if (!parsed.btcDetail) parsed.btcDetail = btcF.detail;
@@ -4193,9 +4308,9 @@ Todos los campos price, entryPrice, sl, tp1, tp2, tp3 deben ser números puros (
         sanitizeGeminiScenarios(parsed, state.lastPrice || parsed.price);
         renderAnalysis(parsed, true);
         haptic(20);
-        showToast('Auditoría Sniper IA completada');
+        showToast(usedFallback ? `Respaldo auto: ${usedModel} (${primaryModel}: ${fallbackReason})` : `Auditoría Sniper IA lista (${usedModel})`);
       } catch (err) {
-        showError(err.message || String(err));
+        showError(formatFriendlyGeminiError(err, triedModels));
       } finally {
         btn.disabled = false;
         btn.textContent = '✨ Analizar con IA Gemini';
@@ -4638,11 +4753,20 @@ Todos los campos price, entryPrice, sl, tp1, tp2, tp3 deben ser números puros (
 
     function formatModelOptionLabel(m) {
       const lower = m.toLowerCase();
-      if (lower.includes('-pro') && /(2\.5|3)/.test(lower) && !/\d{2}-\d{2}/.test(lower)) {
+      if (lower === 'gemini-4-helium') {
+        return `${m} (G4 Rápido + Thinking — Recomendado)`;
+      }
+      if (lower === 'gemini-3.8-flash') {
+        return `${m} (Flash más nuevo — Recomendado)`;
+      }
+      if (lower.includes('customtools')) {
+        return `${m} (Herramientas externas)`;
+      }
+      if (lower.includes('-pro') && /(2\.5|3|4)/.test(lower) && !/\d{2}-\d{2}/.test(lower)) {
         return `${m} (Máxima profundidad SMC)`;
       }
       if (lower === 'gemini-3-flash-preview' || lower === 'gemini-2.5-flash') {
-        return `${m} (Rápido — Recomendado)`;
+        return `${m} (Flash estable)`;
       }
       if (lower.includes('lite')) {
         return `${m} (Ultra ligero)`;
@@ -5074,6 +5198,11 @@ Todos los campos price, entryPrice, sl, tp1, tp2, tp3 deben ser números puros (
       haptic(8);
     });
 
+    $('chkAutoFallback').addEventListener('change', (e) => {
+      localStorage.setItem(LS.AUTO_FALLBACK, e.target.checked ? '1' : '0');
+      haptic(8);
+    });
+
     $('chkAutoAnalyze').addEventListener('change', (e) => {
       localStorage.setItem(LS.AUTO_ANALYZE, e.target.checked ? '1' : '0');
     });
@@ -5127,6 +5256,7 @@ Todos los campos price, entryPrice, sl, tp1, tp2, tp3 deben ser números puros (
       state.autoRefresh = state.refreshMs > 0;
 
       $('chkDeepThink').checked = localStorage.getItem(LS.DEEP_THINK) !== '0';
+      $('chkAutoFallback').checked = localStorage.getItem(LS.AUTO_FALLBACK) !== '0';
       $('chkAutoAnalyze').checked = localStorage.getItem(LS.AUTO_ANALYZE) === '1';
       $('chkHaptics').checked = localStorage.getItem(LS.HAPTICS) !== '0';
 
