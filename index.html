@@ -525,6 +525,52 @@
     .risk-box span { display: block; color: var(--text-dim); font-size: 10px; }
     .risk-box strong { font-family: var(--font-mono); font-size: 12.5px; }
 
+    
+    /* ==================== v1.4 BINANCE MARGIN & LEVERAGE ==================== */
+    .mode-mini-seg {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 4px;
+      background: var(--bg-input); border: 1px solid var(--border);
+      border-radius: 9px; padding: 3px; margin-bottom: 10px;
+    }
+    .mode-mini-btn {
+      padding: 6px 8px; border-radius: 6px; font-size: 11.5px; font-weight: 700;
+      color: var(--text-dim); transition: all 0.15s;
+    }
+    .mode-mini-btn.active { background: var(--gold-dim); color: var(--gold); border: 1px solid rgba(240,185,11,0.45); }
+
+    .lev-pills { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 9px; }
+    .lev-pill {
+      padding: 4px 9px; border-radius: 7px; font-size: 11px; font-weight: 700;
+      font-family: var(--font-mono);
+      background: var(--bg-input); border: 1px solid var(--border); color: var(--text-dim);
+      transition: all 0.12s;
+    }
+    .lev-pill:active { transform: scale(0.94); }
+    .lev-pill.active { background: var(--gold); color: #0B0E11; border-color: var(--gold); }
+
+    .binance-calc-box {
+      background: var(--bg-input); border: 1px solid var(--border);
+      border-radius: var(--radius-sm); padding: 9px 10px; margin-top: 8px;
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; font-size: 11px;
+    }
+    .binance-calc-box span { display: block; color: var(--text-dim); font-size: 10px; }
+    .binance-calc-box strong { font-family: var(--font-mono); font-size: 12px; }
+
+    .min-margin-alert {
+      display: none; margin-top: 8px; padding: 9px 10px; border-radius: var(--radius-sm);
+      background: rgba(246, 70, 93, 0.12); border: 1px solid rgba(246, 70, 93, 0.5);
+      font-size: 11.5px; color: #FCA5A5;
+    }
+    .min-margin-alert.show { display: block; }
+    .min-margin-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 7px; }
+
+    .liq-warn-pill {
+      margin-bottom: 8px; padding: 6px 8px; border-radius: 7px;
+      background: rgba(246, 70, 93, 0.14); border: 1px solid rgba(246, 70, 93, 0.45);
+      color: #FCA5A5; font-size: 11px; font-weight: 600;
+    }
+    .pnl-sub { display: block; font-size: 10px; font-weight: 600; opacity: 0.92; margin-top: 1px; }
+
     /* ==================== SETTINGS VIEW ==================== */
     .setting-row {
       display: flex; align-items: center; justify-content: space-between;
@@ -587,7 +633,7 @@
             <span id="topBarTitle">Mercado Futures</span>
             <span id="topSourceBadge" class="badge badge-gold">USDT-M</span>
           </div>
-          <div id="topBarSub" class="top-sub">SMC Institutional Engine · v1.3</div>
+          <div id="topBarSub" class="top-sub">SMC Institutional Engine · v1.4</div>
         </div>
       </div>
       <div class="top-actions">
@@ -851,28 +897,72 @@
         <!-- Risk & Execution Card -->
         <div class="card">
           <div class="card-header">
-            <div class="card-title">Ejecución &amp; Riesgo · <span id="riskPairLabel" class="text-gold">THETAUSDT</span></div>
+            <div class="card-title">Ejecución &amp; Margen · <span id="riskPairLabel" class="text-gold">THETAUSDT</span></div>
             <button id="btnLoadDemo" class="btn btn-gold-outline" style="padding:5px 9px;font-size:11px">⚡ Demo</button>
           </div>
-          <div class="risk-grid">
-            <div class="field">
-              <label for="inputCapital">Capital (USDT)</label>
-              <input id="inputCapital" class="input-box mono" type="number" step="any" min="1" value="100" />
+
+          <div class="mode-mini-seg">
+            <button id="btnSizingBinance" class="mode-mini-btn active" type="button">⚡ Margen Binance</button>
+            <button id="btnSizingRisk" class="mode-mini-btn" type="button">📐 Riesgo % Fijo</button>
+          </div>
+
+          <!-- Mode 1: Binance Margin + Leverage -->
+          <div id="sizingBinanceWrap">
+            <div class="risk-grid">
+              <div class="field">
+                <label for="inputMargin">Margen inicial (USDT)</label>
+                <input id="inputMargin" class="input-box mono" type="number" step="any" min="0.05" value="1.3" />
+              </div>
+              <div class="field">
+                <label for="inputLeverage">Apalancamiento (x)</label>
+                <input id="inputLeverage" class="input-box mono" type="number" step="1" min="1" max="125" value="10" />
+              </div>
             </div>
-            <div class="field">
-              <label for="inputRiskPct">Riesgo (%)</label>
-              <input id="inputRiskPct" class="input-box mono" type="number" step="0.1" min="0.1" max="50" value="1.5" />
+            <div class="lev-pills" id="levPills">
+              <button type="button" class="lev-pill" data-lev="5">5x</button>
+              <button type="button" class="lev-pill active" data-lev="10">10x</button>
+              <button type="button" class="lev-pill" data-lev="15">15x</button>
+              <button type="button" class="lev-pill" data-lev="20">20x</button>
+              <button type="button" class="lev-pill" data-lev="25">25x</button>
+              <button type="button" class="lev-pill" data-lev="50">50x</button>
             </div>
-            <div class="field" style="grid-column: span 2 / span 2;">
-              <label for="selectEntryStyle">Estilo de Entrada</label>
-              <select id="selectEntryStyle" class="select-box">
-                <option value="Confirmación 1m/5m (CHoCH)">Confirmación 1m/5m (CHoCH)</option>
-                <option value="Orden Límite en Order Block">Orden Límite en Order Block</option>
-              </select>
+            <div class="binance-calc-box">
+              <div><span>Posición real</span><strong id="bnPosDisplay" class="text-gold">13.00 USDT</strong></div>
+              <div><span>Cantidad aprox.</span><strong id="bnQtyDisplay">--</strong></div>
+              <div><span id="bnMinLabel">Mín. Binance (10x)</span><strong id="bnMinMarginDisplay" class="text-green">0.51 USDT</strong></div>
+            </div>
+            <div id="bnMinAlert" class="min-margin-alert">
+              <div id="bnMinAlertText"></div>
+              <div class="min-margin-actions">
+                <button type="button" id="btnFixMinMargin" class="btn btn-gold" style="padding:5px 9px;font-size:11px">Ajustar margen</button>
+                <button type="button" id="btnFixMinLev" class="btn btn-gold-outline" style="padding:5px 9px;font-size:11px">Subir apalanc.</button>
+              </div>
             </div>
           </div>
-          <div style="font-size:12px;color:var(--text-dim);">
-            Riesgo fijo por operación: <strong id="riskUsdDisplay" class="text-gold mono">1.50 USDT</strong>
+
+          <!-- Mode 2: Fixed Risk % -->
+          <div id="sizingRiskWrap" class="hidden">
+            <div class="risk-grid">
+              <div class="field">
+                <label for="inputCapital">Capital (USDT)</label>
+                <input id="inputCapital" class="input-box mono" type="number" step="any" min="1" value="100" />
+              </div>
+              <div class="field">
+                <label for="inputRiskPct">Riesgo (%)</label>
+                <input id="inputRiskPct" class="input-box mono" type="number" step="0.1" min="0.1" max="50" value="1.5" />
+              </div>
+            </div>
+            <div style="font-size:12px;color:var(--text-dim);margin-bottom:6px;">
+              Riesgo fijo por operación: <strong id="riskUsdDisplay" class="text-gold mono">1.50 USDT</strong>
+            </div>
+          </div>
+
+          <div class="field" style="margin-top:9px;">
+            <label for="selectEntryStyle">Estilo de Entrada</label>
+            <select id="selectEntryStyle" class="select-box">
+              <option value="Confirmación 1m/5m (CHoCH)">Confirmación 1m/5m (CHoCH)</option>
+              <option value="Orden Límite en Order Block">Orden Límite en Order Block</option>
+            </select>
           </div>
 
           <div class="action-grid">
@@ -897,7 +987,7 @@
         <!-- Empty State -->
         <div id="analysisEmpty" class="card empty-state">
           <div style="font-size:28px;margin-bottom:6px">🧭</div>
-          <strong style="color:var(--text-main);display:block;margin-bottom:4px">Motor Institucional SMC v1.3 listo</strong>
+          <strong style="color:var(--text-main);display:block;margin-bottom:4px">Motor Institucional SMC v1.4 listo</strong>
           <p style="font-size:12.5px">Ahora incluye <strong>Veredicto de Acción</strong>, <strong>Puntaje de Probabilidad (0–100%)</strong> por escenario, gatillos 1m/5m y selector <strong>Plan A / Plan B</strong> directo en el gráfico interactivo.</p>
         </div>
 
@@ -1024,7 +1114,7 @@
           <div class="setting-row">
             <div class="setting-info">
               <strong>Versión instalada</strong>
-              <span>SMC Top-Down Analyzer v1.3 Interactive Chart &amp; Pro</span>
+              <span>SMC Top-Down Analyzer v1.4 Binance Margin Engine</span>
             </div>
             <button id="btnForceReload" class="btn" style="padding:6px 10px;font-size:11.5px">Buscar actualización</button>
           </div>
@@ -1054,6 +1144,9 @@
       HISTORY: 'smc_pwa_history',
       CAPITAL: 'smc_pwa_capital',
       RISK: 'smc_pwa_risk',
+      MARGIN: 'smc_pwa_margin',
+      LEVERAGE: 'smc_pwa_leverage',
+      SIZING_MODE: 'smc_pwa_sizing_mode',
       STYLE: 'smc_pwa_style',
       SYMBOL: 'smc_pwa_symbol',
       INTERVAL: 'smc_pwa_interval',
@@ -1069,6 +1162,8 @@
       marketSource: 'futures',
       allCoins: [],
       precisionMap: {},
+      symbolRules: {},
+      sizingMode: localStorage.getItem(LS.SIZING_MODE) || 'binance',
       favorites: JSON.parse(localStorage.getItem(LS.FAVS) || '["BTCUSDT","ETHUSDT","THETAUSDT","RENDERUSDT","SOLUSDT","XRPUSDT"]'),
       activeFilter: 'all',
       visibleLimit: 20,
@@ -1845,6 +1940,29 @@
                   state.precisionMap[s.symbol] = Math.min(dec, 6);
                 }
               }
+              let minNotional = 5, stepSize = 0.1, minQty = 0, qtyDec = 1;
+              if (Array.isArray(s.filters)) {
+                const mn = s.filters.find(f => f.filterType === 'MIN_NOTIONAL' || f.filterType === 'NOTIONAL');
+                if (mn) {
+                  const rawMn = parseFloat(mn.notional || mn.minNotional);
+                  if (isFinite(rawMn) && rawMn > 0) minNotional = rawMn;
+                }
+                const ls = s.filters.find(f => f.filterType === 'LOT_SIZE');
+                if (ls) {
+                  const ss = parseFloat(ls.stepSize);
+                  const mq = parseFloat(ls.minQty);
+                  if (isFinite(ss) && ss > 0) {
+                    stepSize = ss;
+                    const frac = (String(ls.stepSize).split('.')[1] || '').replace(/0+$/, '');
+                    qtyDec = frac.length;
+                  }
+                  if (isFinite(mq) && mq > 0) minQty = mq;
+                }
+              } else if (s.quantityPrecision !== undefined) {
+                qtyDec = Math.max(0, Math.min(s.quantityPrecision, 4));
+                stepSize = Math.pow(10, -qtyDec);
+              }
+              state.symbolRules[s.symbol] = { minNotional, stepSize, minQty, qtyDec };
             }
           }
         }
@@ -1865,6 +1983,7 @@
         $('topSourceBadge').textContent = state.marketSource === 'futures' ? 'USDT-M' : 'SPOT';
         $('activeTypeBadge').textContent = state.marketSource === 'futures' ? 'PERP' : 'SPOT';
         renderMarketEcosystem();
+        renderScenariosWithRisk();
       } catch (e) {
         $('topSourceBadge').textContent = 'OFFLINE';
         $('explorerList').innerHTML = `<div class="text-red" style="padding:12px;font-size:12px">No se pudo conectar con Binance (${escapeHtml(e.message)}). Puedes usar Análisis → Subir Capturas.</div>`;
@@ -2052,6 +2171,7 @@
       $('statLow').textContent = fmtPrice(t.lowPrice);
       $('statVol').textContent = fmtVol(t.quoteVolume);
       $('statFunding').textContent = state.fundingRate !== null ? state.fundingRate.toFixed(4) + '%' : 'N/A';
+      updateBinanceCalcBox();
       if (state.activeTab === 'chart') updateTopBar();
     }
 
@@ -2064,6 +2184,7 @@
       localStorage.setItem(LS.SYMBOL, symbol);
       $('activeSymbolTitle').textContent = symbol;
       $('riskPairLabel').textContent = symbol;
+      updateBinanceCalcBox();
       renderMarketEcosystem();
       updatePlanSwitchUI();
       if (navigateToChart) switchTab('chart', true);
@@ -2835,7 +2956,7 @@
 
       const result = {
         symbol: sym,
-        source: 'Motor Institucional SMC v1.3',
+        source: 'Motor Institucional SMC v1.4',
         timestamp: new Date().toLocaleString(),
         price: p,
         bias: macroBias,
@@ -3140,15 +3261,107 @@ Todos los valores price, entryPrice, sl, tp1, tp2, tp3 deben ser números puros.
       }
     }
 
+    const DEFAULT_MIN_NOTIONAL = {
+      BTCUSDT: 100, ETHUSDT: 20, BNBUSDT: 5, SOLUSDT: 5, XRPUSDT: 5, DOGEUSDT: 5, THETAUSDT: 5
+    };
+
+    function getSymbolBinanceRule(sym) {
+      if (state.symbolRules[sym]) return state.symbolRules[sym];
+      const fallbackMn = DEFAULT_MIN_NOTIONAL[sym] || 5;
+      const p = state.lastPrice || 1;
+      const qtyDec = p >= 500 ? 3 : p >= 10 ? 2 : p >= 0.3 ? 1 : 0;
+      return { minNotional: fallbackMn, stepSize: Math.pow(10, -qtyDec), minQty: Math.pow(10, -qtyDec), qtyDec };
+    }
+
+    function floorQtyToStep(rawQty, rule) {
+      if (!isFinite(rawQty) || rawQty <= 0) return 0;
+      const step = rule.stepSize || 0.1;
+      const floored = Math.floor((rawQty + 1e-12) / step) * step;
+      return Number(floored.toFixed(rule.qtyDec));
+    }
+
+    function getBinanceSizingMetrics(sym, refPrice, marginInput, leverageInput) {
+      const rule = getSymbolBinanceRule(sym);
+      const margin = Math.max(0.01, Number(marginInput) || 1.3);
+      const lev = Math.max(1, Math.min(125, Math.round(Number(leverageInput) || 10)));
+      const price = Number(refPrice) || state.lastPrice || 0;
+
+      const minOrderNotional = Math.max(rule.minNotional || 5, price > 0 ? (rule.minQty || 0) * price : 0);
+      // Binance dynamic minimum initial margin (~1.5% buffer for open-loss/fee/rounding -> matches 0.51 at 10x and 0.19 at 27x for $5 min)
+      const minMargin = Math.ceil((minOrderNotional / lev) * 1.015 * 100) / 100;
+      const minLevNeeded = Math.min(125, Math.max(1, Math.ceil((minOrderNotional * 1.015) / margin)));
+
+      const rawNotional = margin * lev;
+      const qty = price > 0 ? floorQtyToStep(rawNotional / price, rule) : 0;
+      const realNotional = price > 0 && qty > 0 ? qty * price : rawNotional;
+      const belowMin = (margin < minMargin) || (price > 0 && (qty < (rule.minQty || 0) || realNotional < minOrderNotional * 0.99));
+
+      return {
+        rule, margin, lev, price, minOrderNotional, minMargin, minLevNeeded,
+        rawNotional, qty, realNotional, belowMin
+      };
+    }
+
+    function updateBinanceCalcBox() {
+      const sym = state.activeSymbol;
+      const marginVal = parseFloat($('inputMargin').value) || 0;
+      const levVal = parseInt($('inputLeverage').value, 10) || 10;
+      const refPrice = state.lastPrice || (state.currentAnalysis?.symbol === sym ? Number(state.currentAnalysis.price) : 0);
+      const m = getBinanceSizingMetrics(sym, refPrice, marginVal || 1.3, levVal);
+
+      $('bnPosDisplay').textContent = `${(marginVal * m.lev).toFixed(2)} USDT`;
+      $('bnQtyDisplay').textContent = m.price > 0
+        ? `~${m.qty.toFixed(m.rule.qtyDec)} ${sym.replace('USDT', '')}`
+        : '--';
+      $('bnMinLabel').textContent = `Mín. Binance (${m.lev}x)`;
+      const minEl = $('bnMinMarginDisplay');
+      minEl.textContent = `${m.minMargin.toFixed(2)} USDT`;
+      minEl.className = m.belowMin ? 'text-red' : 'text-green';
+
+      // Highlight matching quick leverage pill
+      document.querySelectorAll('#levPills .lev-pill').forEach(p => {
+        p.classList.toggle('active', parseInt(p.dataset.lev, 10) === m.lev);
+      });
+
+      const alertBox = $('bnMinAlert');
+      if (m.belowMin) {
+        alertBox.classList.add('show');
+        $('bnMinAlertText').innerHTML = `⚠️ En <b>${escapeHtml(sym)}</b> la orden mínima de Binance es <b>$${m.minOrderNotional.toFixed(2)} USDT</b>. A <b>${m.lev}x</b> necesitas mínimo <b>${m.minMargin.toFixed(2)} USDT</b> de margen (tu margen actual de $${marginVal.toFixed(2)} no alcanza).`;
+        $('btnFixMinMargin').textContent = `Subir margen a $${m.minMargin.toFixed(2)}`;
+        $('btnFixMinMargin').dataset.fixMargin = m.minMargin.toFixed(2);
+        $('btnFixMinLev').textContent = `Subir a ${m.minLevNeeded}x`;
+        $('btnFixMinLev').dataset.fixLev = String(m.minLevNeeded);
+        $('btnFixMinLev').classList.toggle('hidden', m.minLevNeeded > 125 || m.minLevNeeded <= m.lev);
+      } else {
+        alertBox.classList.remove('show');
+      }
+    }
+
+    function applySizingModeUI() {
+      const isBn = state.sizingMode === 'binance';
+      $('btnSizingBinance').classList.toggle('active', isBn);
+      $('btnSizingRisk').classList.toggle('active', !isBn);
+      $('sizingBinanceWrap').classList.toggle('hidden', !isBn);
+      $('sizingRiskWrap').classList.toggle('hidden', isBn);
+      updateBinanceCalcBox();
+    }
+
     function renderScenariosWithRisk() {
       const data = state.currentAnalysis;
       const capital = parseFloat($('inputCapital').value) || 100;
       const riskPct = parseFloat($('inputRiskPct').value) || 1.5;
       const riskUsd = capital * (riskPct / 100);
       $('riskUsdDisplay').textContent = riskUsd.toFixed(2) + ' USDT';
+      updateBinanceCalcBox();
+
       if (!data || !Array.isArray(data.scenarios)) return;
 
       const sym = data.symbol || state.activeSymbol;
+      const coinName = sym.replace('USDT', '');
+      const isBnMode = state.sizingMode === 'binance';
+      const userMargin = parseFloat($('inputMargin').value) || 1.3;
+      const userLev = Math.max(1, Math.min(125, parseInt($('inputLeverage').value, 10) || 10));
+
       $('resScenarios').innerHTML = data.scenarios.map((sc, idx) => {
         const isShort = sc.side === 'SHORT';
         const planLetter = idx === 0 ? 'A' : 'B';
@@ -3160,11 +3373,64 @@ Todos los valores price, entryPrice, sl, tp1, tp2, tp3 deben ser números puros.
         const rr2 = slDist > 0 ? Math.abs(tp2 - ent) / slDist : 0;
         const rr3 = slDist > 0 ? Math.abs(tp3 - ent) / slDist : 0;
 
-        const posUsdt = slPct > 0 ? riskUsd / (slPct / 100) : 0;
-        const qty = ent > 0 ? posUsdt / ent : 0;
-        const safeLev = Math.max(1, Math.min(25, Math.floor((80 / Math.max(slPct, 0.5)) / 2)));
-
         const scScore = sc._score || { prob: 55, tier: 'MEDIA', badgeCls: 'badge-gold', barColor: 'var(--gold)', trigger: sc.trigger || '' };
+
+        let qty = 0, posUsdt = 0, qtyStr = '--', liqWarnHtml = '', riskBoxHtml = '';
+        let slSub = '', tp1Sub = '', tp2Sub = '', tp3Sub = '';
+
+        if (isBnMode) {
+          const m = getBinanceSizingMetrics(sym, ent, userMargin, userLev);
+          qty = m.qty;
+          posUsdt = m.realNotional;
+          qtyStr = qty.toFixed(m.rule.qtyDec);
+          const feeEst = posUsdt * 0.0009; // ~0.045% entry + 0.045% exit taker estimate
+
+          const calcNetTp = (tpPrice) => {
+            const gross = Math.abs(tpPrice - ent) * qty;
+            const net = gross - feeEst;
+            const roi = m.margin > 0 ? (net / m.margin) * 100 : 0;
+            return { net, roi };
+          };
+          const slLoss = (slDist * qty) + feeEst;
+          const slRoi = m.margin > 0 ? (slLoss / m.margin) * 100 : 0;
+          const t1 = calcNetTp(tp1), t2 = calcNetTp(tp2), t3 = calcNetTp(tp3);
+
+          slSub = `<span class="pnl-sub text-red">-$${slLoss.toFixed(2)} (-${slRoi.toFixed(0)}% ROI)</span>`;
+          tp1Sub = `<span class="pnl-sub text-green">${t1.net >= 0 ? '+' : ''}$${t1.net.toFixed(2)} (${t1.roi >= 0 ? '+' : ''}${t1.roi.toFixed(0)}% ROI)</span>`;
+          tp2Sub = `<span class="pnl-sub text-green">${t2.net >= 0 ? '+' : ''}$${t2.net.toFixed(2)} (${t2.roi >= 0 ? '+' : ''}${t2.roi.toFixed(0)}% ROI)</span>`;
+          tp3Sub = `<span class="pnl-sub text-green">${t3.net >= 0 ? '+' : ''}$${t3.net.toFixed(2)} (${t3.roi >= 0 ? '+' : ''}${t3.roi.toFixed(0)}% ROI)</span>`;
+
+          // Estimated isolated liquidation price (0.5% MMR)
+          const mmr = 0.005;
+          const liqDistPct = Math.max(0.4, (1 / m.lev - mmr) * 100);
+          const liqPrice = isShort ? ent * (1 + liqDistPct / 100) : Math.max(0, ent * (1 - liqDistPct / 100));
+          const slHitsLiq = slPct >= liqDistPct * 0.85;
+
+          if (m.belowMin) {
+            liqWarnHtml = `<div class="liq-warn-pill">⚠️ Margen ($${m.margin.toFixed(2)}) por debajo del mínimo de Binance en ${sym} a ${m.lev}x (Mín: $${m.minMargin.toFixed(2)}).</div>`;
+          } else if (slHitsLiq) {
+            liqWarnHtml = `<div class="liq-warn-pill">⚠️ A ${m.lev}x el SL (${slPct.toFixed(2)}%) roza o supera la liquidación aislada (~${fmtPrice(liqPrice, sym)}). Baja apalancamiento o ajusta el SL.</div>`;
+          }
+
+          riskBoxHtml = `
+            <div><span>Posición (${m.lev}x · $${m.margin.toFixed(2)})</span><strong>${posUsdt.toFixed(2)} USDT</strong></div>
+            <div><span>Cantidad (${coinName})</span><strong>${qtyStr} <small class="text-dim">(Mín $${m.minMargin.toFixed(2)})</small></strong></div>
+            <div><span>Liq. Aislado (est.)</span><strong class="${slHitsLiq ? 'text-red' : 'text-gold'}">${fmtPrice(liqPrice, sym)} (${liqDistPct.toFixed(1)}%)</strong></div>
+            <div><span>TP2 / SL neto (com. ~$${feeEst.toFixed(2)})</span><strong class="text-green">+$${t2.net.toFixed(2)} <span class="text-dim">/</span> <span class="text-red">-$${slLoss.toFixed(2)}</span></strong></div>
+          `;
+        } else {
+          posUsdt = slPct > 0 ? riskUsd / (slPct / 100) : 0;
+          const rule = getSymbolBinanceRule(sym);
+          qty = ent > 0 ? floorQtyToStep(posUsdt / ent, rule) : 0;
+          qtyStr = qty.toFixed(rule.qtyDec);
+          const safeLev = Math.max(1, Math.min(25, Math.floor((80 / Math.max(slPct, 0.5)) / 2)));
+          riskBoxHtml = `
+            <div><span>Posición</span><strong>${posUsdt.toFixed(1)} USDT</strong></div>
+            <div><span>Cantidad (${coinName})</span><strong>${qtyStr}</strong></div>
+            <div><span>Apalanc. Seguro</span><strong class="text-gold">${safeLev}x</strong></div>
+            <div><span>TP2 / Riesgo</span><strong class="text-green">+$${(riskUsd * rr2).toFixed(2)} / -$${riskUsd.toFixed(2)}</strong></div>
+          `;
+        }
 
         return `
           <div class="scenario-card ${isShort ? 'short' : 'long'}">
@@ -3188,6 +3454,8 @@ Todos los valores price, entryPrice, sl, tp1, tp2, tp3 deben ser números puros.
               <button class="btn btn-gold-outline" data-view-plan="${planLetter}" style="padding:5px 9px;font-size:11px">📈 Ver en gráfico</button>
             </div>
 
+            ${liqWarnHtml}
+
             <div class="trigger-note">
               <strong class="text-gold">Gatillo 1m/5m:</strong> ${escapeHtml(scScore.trigger)}
             </div>
@@ -3195,16 +3463,13 @@ Todos los valores price, entryPrice, sl, tp1, tp2, tp3 deben ser números puros.
             <table class="levels-table selectable">
               <tr><td class="text-dim">Zona POI</td><td>${escapeHtml(sc.poi)}</td></tr>
               <tr><td class="text-dim">Entrada Óptima</td><td class="text-gold">${fmtPrice(ent, sym)}</td></tr>
-              <tr><td class="text-dim">Stop Loss (SL)</td><td class="text-red">${fmtPrice(sl, sym)} (${slPct.toFixed(2)}%)</td></tr>
-              <tr><td class="text-dim">Take Profit 1</td><td class="text-green">${fmtPrice(tp1, sym)} (1:${rr1.toFixed(1)})</td></tr>
-              <tr><td class="text-dim">Take Profit 2</td><td class="text-green">${fmtPrice(tp2, sym)} (1:${rr2.toFixed(1)})</td></tr>
-              <tr><td class="text-dim">Take Profit 3</td><td class="text-green">${fmtPrice(tp3, sym)} (1:${rr3.toFixed(1)})</td></tr>
+              <tr><td class="text-dim">Stop Loss (SL)</td><td class="text-red">${fmtPrice(sl, sym)} (${slPct.toFixed(2)}%)${slSub}</td></tr>
+              <tr><td class="text-dim">Take Profit 1</td><td class="text-green">${fmtPrice(tp1, sym)} (1:${rr1.toFixed(1)})${tp1Sub}</td></tr>
+              <tr><td class="text-dim">Take Profit 2</td><td class="text-green">${fmtPrice(tp2, sym)} (1:${rr2.toFixed(1)})${tp2Sub}</td></tr>
+              <tr><td class="text-dim">Take Profit 3</td><td class="text-green">${fmtPrice(tp3, sym)} (1:${rr3.toFixed(1)})${tp3Sub}</td></tr>
             </table>
             <div class="risk-box">
-              <div><span>Posición</span><strong>${posUsdt.toFixed(1)} USDT</strong></div>
-              <div><span>Cantidad (${sym.replace('USDT','')})</span><strong>${qty.toFixed(qty >= 100 ? 1 : 3)}</strong></div>
-              <div><span>Apalanc. Seguro</span><strong class="text-gold">${safeLev}x</strong></div>
-              <div><span>TP2 / Riesgo</span><strong class="text-green">+$${(riskUsd * rr2).toFixed(2)} / -$${riskUsd.toFixed(2)}</strong></div>
+              ${riskBoxHtml}
             </div>
           </div>`;
       }).join('');
@@ -3551,8 +3816,55 @@ Todos los valores price, entryPrice, sl, tp1, tp2, tp3 deben ser números puros.
       });
     });
 
-    ['inputCapital', 'inputRiskPct', 'selectEntryStyle'].forEach(id => {
+    $('btnSizingBinance').addEventListener('click', () => {
+      haptic(8);
+      state.sizingMode = 'binance';
+      localStorage.setItem(LS.SIZING_MODE, 'binance');
+      applySizingModeUI();
+      renderScenariosWithRisk();
+    });
+
+    $('btnSizingRisk').addEventListener('click', () => {
+      haptic(8);
+      state.sizingMode = 'risk';
+      localStorage.setItem(LS.SIZING_MODE, 'risk');
+      applySizingModeUI();
+      renderScenariosWithRisk();
+    });
+
+    $('levPills').addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-lev]');
+      if (!btn) return;
+      haptic(8);
+      $('inputLeverage').value = btn.dataset.lev;
+      localStorage.setItem(LS.LEVERAGE, btn.dataset.lev);
+      renderScenariosWithRisk();
+    });
+
+    $('btnFixMinMargin').addEventListener('click', () => {
+      const v = $('btnFixMinMargin').dataset.fixMargin;
+      if (!v) return;
+      haptic(10);
+      $('inputMargin').value = v;
+      localStorage.setItem(LS.MARGIN, v);
+      renderScenariosWithRisk();
+      showToast(`Margen ajustado al mínimo ($${v} USDT)`);
+    });
+
+    $('btnFixMinLev').addEventListener('click', () => {
+      const v = $('btnFixMinLev').dataset.fixLev;
+      if (!v) return;
+      haptic(10);
+      $('inputLeverage').value = v;
+      localStorage.setItem(LS.LEVERAGE, v);
+      renderScenariosWithRisk();
+      showToast(`Apalancamiento subido a ${v}x`);
+    });
+
+    ['inputMargin', 'inputLeverage', 'inputCapital', 'inputRiskPct', 'selectEntryStyle'].forEach(id => {
       $(id).addEventListener('input', () => {
+        localStorage.setItem(LS.MARGIN, $('inputMargin').value);
+        localStorage.setItem(LS.LEVERAGE, $('inputLeverage').value);
         localStorage.setItem(LS.CAPITAL, $('inputCapital').value);
         localStorage.setItem(LS.RISK, $('inputRiskPct').value);
         localStorage.setItem(LS.STYLE, $('selectEntryStyle').value);
@@ -3675,12 +3987,17 @@ Todos los valores price, entryPrice, sl, tp1, tp2, tp3 deben ser números puros.
 
     // ==================== BOOT ====================
     function init() {
+      const savedMargin = localStorage.getItem(LS.MARGIN);
+      const savedLev = localStorage.getItem(LS.LEVERAGE);
       const savedCap = localStorage.getItem(LS.CAPITAL);
       const savedRisk = localStorage.getItem(LS.RISK);
       const savedStyle = localStorage.getItem(LS.STYLE);
+      if (savedMargin) $('inputMargin').value = savedMargin;
+      if (savedLev) $('inputLeverage').value = savedLev;
       if (savedCap) $('inputCapital').value = savedCap;
       if (savedRisk) $('inputRiskPct').value = savedRisk;
       if (savedStyle) $('selectEntryStyle').value = savedStyle;
+      applySizingModeUI();
       $('refreshInterval').value = String(state.refreshMs);
       state.autoRefresh = state.refreshMs > 0;
 
