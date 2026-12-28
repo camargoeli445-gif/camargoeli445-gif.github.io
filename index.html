@@ -669,6 +669,33 @@
     }
     @media (min-width: 680px) { .tf-analysis-grid { grid-template-columns: repeat(2, 1fr); } }
 
+    
+    .style-hint {
+      margin-top: 5px;
+      font-size: 11px;
+      color: var(--text-dim);
+      line-height: 1.35;
+      padding: 6px 8px;
+      border-radius: 7px;
+      background: rgba(255,255,255,0.025);
+      border: 1px solid var(--border-soft);
+    }
+    .hybrid-split-box {
+      margin-bottom: 9px;
+      padding: 7px 9px;
+      border-radius: 8px;
+      background: rgba(240, 185, 11, 0.08);
+      border: 1px solid rgba(240, 185, 11, 0.35);
+      font-size: 11px;
+      color: #FDE68A;
+      line-height: 1.4;
+    }
+    .hybrid-split-box.warn {
+      background: rgba(246, 70, 93, 0.11);
+      border-color: rgba(246, 70, 93, 0.45);
+      color: #FCA5A5;
+    }
+
     /* ==================== SETTINGS VIEW ==================== */
     .setting-row {
       display: flex; align-items: center; justify-content: space-between;
@@ -731,7 +758,7 @@
             <span id="topBarTitle">Mercado Futures</span>
             <span id="topSourceBadge" class="badge badge-gold">USDT-M</span>
           </div>
-          <div id="topBarSub" class="top-sub">SMC Sniper + VPVR Engine · v1.6.2</div>
+          <div id="topBarSub" class="top-sub">SMC Sniper + VPVR Engine · v1.6.3</div>
         </div>
       </div>
       <div class="top-actions">
@@ -1065,7 +1092,12 @@
             <select id="selectEntryStyle" class="select-box">
               <option value="Confirmación 1m/5m (CHoCH)">Confirmación 1m/5m (CHoCH)</option>
               <option value="Orden Límite en Order Block">Orden Límite en Order Block</option>
+              <option value="Híbrida (50% Límite + 50% CHoCH)">Híbrida (50% Límite + 50% CHoCH)</option>
+              <option value="Barrido de Liquidez (SFP / Sweep)">Barrido de Liquidez (SFP / Sweep)</option>
+              <option value="FVG al 50% (Consequent Encroachment)">FVG al 50% (Consequent Encroachment)</option>
+              <option value="Breaker Block / iFVG">Breaker Block / iFVG</option>
             </select>
+            <div id="entryStyleHint" class="style-hint"></div>
           </div>
 
           <div class="action-grid">
@@ -1090,7 +1122,7 @@
         <!-- Empty State -->
         <div id="analysisEmpty" class="card empty-state">
           <div style="font-size:28px;margin-bottom:6px">🧭</div>
-          <strong style="color:var(--text-main);display:block;margin-bottom:4px">Motor Sniper + VPVR SMC v1.6.2 listo</strong>
+          <strong style="color:var(--text-main);display:block;margin-bottom:4px">Motor Sniper + VPVR SMC v1.6.3 listo</strong>
           <p style="font-size:12.5px">Auditoría milimétrica en <strong>5 temporalidades (1D · 4H · 1H · 15m · 5m)</strong> con <strong>PDH/PDL, Rango Asia, VWAP, CVD Order Flow, Open Interest, Ratio L/S, Divergencias RSI, Breakers, Bollinger Squeeze</strong> y <strong>Razonamiento Profundo (Thinking)</strong> en Gemini IA.</p>
         </div>
 
@@ -1243,7 +1275,7 @@
           <div class="setting-row">
             <div class="setting-info">
               <strong>Versión instalada</strong>
-              <span>SMC Top-Down Analyzer v1.6.2 Auto-Respaldo + G4 Thinking</span>
+              <span>SMC Top-Down Analyzer v1.6.3 Multi-Entradas SMC</span>
             </div>
             <button id="btnForceReload" class="btn" style="padding:6px 10px;font-size:11.5px">Buscar actualización</button>
           </div>
@@ -3616,6 +3648,208 @@
       return tiles;
     }
 
+    const ENTRY_STYLE_PROFILES = {
+      'Confirmación 1m/5m (CHoCH)': {
+        shortLabel: 'CHoCH 1m/5m',
+        triggerLabel: 'Gatillo 1m/5m (CHoCH)',
+        desc: 'Más seguro: espera llegada al POI y exige cierre de vela con cuerpo rompiendo estructura en 1m/5m antes de entrar.',
+        aiRule: 'Prioriza un POI sólido (OB/FVG/OTE 15m refinado a 5m) y redacta el gatillo exigiendo rechazo + cierre de cuerpo en 1m/5m rompiendo estructura (CHoCH).'
+      },
+      'Orden Límite en Order Block': {
+        shortLabel: 'Límite OB',
+        triggerLabel: 'Orden Límite en OB',
+        desc: 'Mejor precio y R:R: orden límite directa en el borde/50% del Order Block sin esperar giro (ideal solo con tendencia clara + BTC a favor).',
+        aiRule: 'Ubica entryPrice justo en el borde proximal o 50% del Order Block sin mitigar más limpio (refinado a 5m si confluye) con SL ajustado detrás del OB y explica la gestión como orden límite pasiva.'
+      },
+      'Híbrida (50% Límite + 50% CHoCH)': {
+        shortLabel: 'Híbrida 50/50',
+        triggerLabel: 'Ejecución Híbrida (50% Límite + 50% CHoCH)',
+        desc: 'Combina ambas sin duplicar riesgo: 50% del margen en Orden Límite en el POI y 50% reservado para sumar tras confirmación CHoCH 1m/5m.',
+        aiRule: 'Diseña una entrada escalonada 50/50: entryPrice es el nivel de la 1ª mitad (Orden Límite en el POI) y en trigger detalla exactamente cuándo disparar la 2ª mitad (tras CHoCH con cuerpo en 1m/5m o si el precio gira antes de tocar la límite), manteniendo el mismo SL estructural y nunca re-entrando si el OB se rompe.'
+      },
+      'Barrido de Liquidez (SFP / Sweep)': {
+        shortLabel: 'Barrido SFP',
+        triggerLabel: 'Gatillo SFP (Barrido + Recuperación)',
+        desc: 'Caza trampas institucionales: espera mecha que barra EQH/EQL, PDH/PDL o Rango Asia y entre al cerrar la vela de vuelta adentro.',
+        aiRule: 'Prioriza niveles obvios de liquidez (EQH/PDH/Asia High para SHORT; EQL/PDL/Asia Low para LONG). Coloca entryPrice en la recuperación (reclaim) justo dentro del nivel barrido, SL detrás de la mecha esperada del barrido, y trigger exigiendo mecha con volumen y cierre de vuelta adentro (SFP).'
+      },
+      'FVG al 50% (Consequent Encroachment)': {
+        shortLabel: 'FVG 50% (CE)',
+        triggerLabel: 'Gatillo FVG al 50% (CE)',
+        desc: 'Para impulsos fuertes donde el precio no llega al OB: entra en el punto medio (50%) del Fair Value Gap sin mitigar.',
+        aiRule: 'Prioriza el Fair Value Gap (FVG) sin mitigar más relevante en 15m/5m y coloca entryPrice en su 50% (Consequent Encroachment), con SL detrás del extremo del FVG/OB protector. Si no existe FVG limpio, acláralo y usa el OB/OTE más próximo.'
+      },
+      'Breaker Block / iFVG': {
+        shortLabel: 'Breaker / iFVG',
+        triggerLabel: 'Gatillo Breaker / iFVG',
+        desc: 'Cambio de polaridad: entra en el retesteo de un Order Block o FVG que fue roto con cuerpo y ahora actúa al revés.',
+        aiRule: 'Prioriza un Breaker Block activo (OB violado que invierte polaridad) o un FVG invertido (iFVG) en 15m/5m para entryPrice y POI, con SL detrás del cuerpo del Breaker. Si aún no hay Breaker confirmado, indica el bloque candidato a invertirse si se rompe con cuerpo.'
+      }
+    };
+
+    function getEntryStyleInfo(styleName) {
+      return ENTRY_STYLE_PROFILES[styleName] || ENTRY_STYLE_PROFILES['Confirmación 1m/5m (CHoCH)'];
+    }
+
+    function selectPoiForStyle(side, style, m15, m5, inst, atr15) {
+      const isShort = side === 'SHORT';
+      const ob15 = isShort ? m15.bearOB : m15.bullOB;
+      const brk15 = isShort ? m15.bearBreaker : m15.bullBreaker;
+      const brk5 = m5 ? (isShort ? m5.bearBreaker : m5.bullBreaker) : null;
+      const fvg15 = isShort ? m15.bearFVG : m15.bullFVG;
+      const fvg5 = m5 ? (isShort ? m5.bearFVG : m5.bullFVG) : null;
+      const ote = isShort ? m15.oteBear : m15.oteBull;
+      const defaultObTag = ob15
+        ? `${isShort ? 'OB Bajista' : 'OB Alcista'} 15m ${ob15.mitigated ? 'mitigado' : 'sin mitigar'}`
+        : null;
+
+      // Helper fallback chain
+      const fallbackStandard = () => {
+        const raw = ob15
+          ? { low: ob15.low, high: ob15.high, tag: defaultObTag }
+          : brk15
+          ? { low: brk15.low, high: brk15.high, tag: `Breaker ${isShort ? 'Bajista' : 'Alcista'} 15m` }
+          : fvg15
+          ? { low: fvg15.low, high: fvg15.high, tag: `FVG ${isShort ? 'Bajista' : 'Alcista'} 15m` }
+          : { low: ote.low, high: ote.high, tag: isShort ? 'Zona OTE Premium (61.8%–78.6%)' : 'Zona OTE Descuento (61.8%–78.6%)' };
+        return refinePoiWith5m(side, raw, m5);
+      };
+
+      // 1. Barrido de Liquidez (SFP / Sweep)
+      if (style.includes('Barrido')) {
+        const liqLevels = [];
+        if (isShort) {
+          if (m15.eqh) liqLevels.push({ p: m15.eqh.price, name: `EQH 15m (${m15.eqh.touches}x)` });
+          if (inst.asiaHigh && inst.asiaHigh > m15.price * 0.995) liqLevels.push({ p: inst.asiaHigh, name: 'Asia High' });
+          if (inst.pdh && inst.pdh > m15.price * 0.995) liqLevels.push({ p: inst.pdh, name: 'PDH' });
+          liqLevels.push({ p: m15.swingHigh, name: 'Swing High 15m' });
+          const target = liqLevels.sort((a, b) => Math.abs(a.p - m15.price) - Math.abs(b.p - m15.price))[0];
+          const low = target.p - atr15 * 0.18;
+          const high = target.p + atr15 * 0.25;
+          const entry = target.p - atr15 * 0.08;
+          const sl = high + atr15 * 0.55;
+          return {
+            low, high, entry, sl,
+            tag: `Barrido SFP sobre ${target.name}`,
+            refined5m: false,
+            trigger: `Esperar mecha barriendo sobre ${fmtPrice(target.p)} (${target.name}) con volumen y cierre de vela 5m/15m devuelta por debajo (SFP ↓). SL sobre la mecha.`
+          };
+        } else {
+          if (m15.eql) liqLevels.push({ p: m15.eql.price, name: `EQL 15m (${m15.eql.touches}x)` });
+          if (inst.asiaLow && inst.asiaLow < m15.price * 1.005) liqLevels.push({ p: inst.asiaLow, name: 'Asia Low' });
+          if (inst.pdl && inst.pdl < m15.price * 1.005) liqLevels.push({ p: inst.pdl, name: 'PDL' });
+          liqLevels.push({ p: m15.swingLow, name: 'Swing Low 15m' });
+          const target = liqLevels.sort((a, b) => Math.abs(a.p - m15.price) - Math.abs(b.p - m15.price))[0];
+          const low = target.p - atr15 * 0.25;
+          const high = target.p + atr15 * 0.18;
+          const entry = target.p + atr15 * 0.08;
+          const sl = Math.max(low - atr15 * 0.55, entry * 0.92);
+          return {
+            low, high, entry, sl,
+            tag: `Barrido SFP bajo ${target.name}`,
+            refined5m: false,
+            trigger: `Esperar mecha barriendo bajo ${fmtPrice(target.p)} (${target.name}) con absorción y cierre de vela 5m/15m devuelta por encima (SFP ↑). SL bajo la mecha.`
+          };
+        }
+      }
+
+      // 2. FVG al 50% (Consequent Encroachment)
+      if (style.includes('FVG')) {
+        const chosenFvg = fvg15 || fvg5;
+        if (chosenFvg) {
+          const tfTag = fvg15 ? '15m' : '5m';
+          const entry = chosenFvg.mid; // 50% CE
+          const sl = isShort
+            ? Math.max(chosenFvg.high, ob15 ? ob15.high : chosenFvg.high) + atr15 * 0.35
+            : Math.max(Math.min(chosenFvg.low, ob15 ? ob15.low : chosenFvg.low) - atr15 * 0.35, entry * 0.92);
+          return {
+            low: chosenFvg.low, high: chosenFvg.high, entry, sl,
+            tag: `FVG ${isShort ? 'Bajista' : 'Alcista'} ${tfTag} (50% CE)`,
+            refined5m: !fvg15 && !!fvg5,
+            trigger: `Orden en el 50% del FVG ${tfTag} (${fmtPrice(entry)}). Si toca con mecha de rechazo y defiende ${fmtPrice(isShort ? chosenFvg.high : chosenFvg.low)} sin cerrar cuerpo al otro lado, confirmar continuación.`
+          };
+        }
+        const fb = fallbackStandard();
+        const entry = (fb.low + fb.high) / 2;
+        const sl = isShort
+          ? Math.max(fb.high, m15.eqh ? m15.eqh.price : fb.high) + atr15 * 0.40
+          : Math.max(Math.min(fb.low, m15.eql ? m15.eql.price : fb.low) - atr15 * 0.40, entry * 0.92);
+        return {
+          ...fb, entry, sl,
+          tag: `${fb.tag} (sin FVG activo)`,
+          trigger: `Sin FVG limpio sin mitigar en 15m/5m: se usa ${fb.tag} (${fmtPrice(fb.low)}–${fmtPrice(fb.high)}). Espera reacción o nuevo FVG en 5m para entrar al 50%.`
+        };
+      }
+
+      // 3. Breaker Block / iFVG
+      if (style.includes('Breaker')) {
+        const chosenBrk = brk15 || brk5;
+        if (chosenBrk) {
+          const tfTag = brk15 ? '15m' : '5m';
+          const entry = (chosenBrk.low + chosenBrk.high) / 2;
+          const sl = isShort
+            ? chosenBrk.high + atr15 * 0.38
+            : Math.max(chosenBrk.low - atr15 * 0.38, entry * 0.92);
+          return {
+            low: chosenBrk.low, high: chosenBrk.high, entry, sl,
+            tag: `Breaker Block ${isShort ? 'Bajista' : 'Alcista'} ${tfTag}`,
+            refined5m: !brk15 && !!brk5,
+            trigger: `Retesteo al Breaker Block ${tfTag} (${fmtPrice(chosenBrk.low)}–${fmtPrice(chosenBrk.high)}) tras cambio de polaridad. Entrar al toque o con vela envolvente en 5m defendiendo ${fmtPrice(isShort ? chosenBrk.high : chosenBrk.low)}.`
+          };
+        }
+        const fb = fallbackStandard();
+        const entry = (fb.low + fb.high) / 2;
+        const sl = isShort
+          ? Math.max(fb.high, m15.eqh ? m15.eqh.price : fb.high) + atr15 * 0.40
+          : Math.max(Math.min(fb.low, m15.eql ? m15.eql.price : fb.low) - atr15 * 0.40, entry * 0.92);
+        return {
+          ...fb, entry, sl,
+          tag: `${fb.tag} (sin Breaker activo)`,
+          trigger: `Aún no hay Breaker/iFVG formado en 15m/5m: se usa ${fb.tag}. Espera ruptura con cuerpo de un OB/FVG opuesto en 5m y entra en su retesteo invertido.`
+        };
+      }
+
+      // 4. Orden Límite en Order Block (proximal / 35% inside OB for sharper fill)
+      if (style.includes('Orden Límite')) {
+        const fb = fallbackStandard();
+        const span = Math.max(fb.high - fb.low, 0);
+        const entry = isShort ? (fb.low + span * 0.35) : (fb.high - span * 0.35);
+        const sl = isShort
+          ? fb.high + atr15 * 0.35
+          : Math.max(fb.low - atr15 * 0.35, entry * 0.92);
+        return {
+          ...fb, entry, sl,
+          trigger: `Orden Límite pasiva en ${fmtPrice(entry)} dentro de ${fb.tag}. SL ajustado en ${fmtPrice(sl)}; cancelar orden si BTC rompe estructura en contra o si el precio alcanza TP1 antes de mitigarlo.`
+        };
+      }
+
+      // 5. Híbrida (50% Límite + 50% CHoCH)
+      if (style.includes('Híbrida')) {
+        const fb = fallbackStandard();
+        const entry = (fb.low + fb.high) / 2;
+        const sl = isShort
+          ? Math.max(fb.high, m15.eqh ? m15.eqh.price : fb.high, m15.swingHigh * 0.999) + atr15 * 0.42
+          : Math.max(Math.min(fb.low, m15.eql ? m15.eql.price : fb.low, m15.swingLow * 1.001) - atr15 * 0.42, entry * 0.92);
+        return {
+          ...fb, entry, sl,
+          trigger: `Mitad 1 (50%): Orden Límite en ${fmtPrice(entry)} (${fb.tag}). Mitad 2 (50%): sumar solo tras rechazo y cierre con cuerpo rompiendo micro-estructura en 1m/5m (CHoCH ${isShort ? '↓' : '↑'}). Si la Mitad 1 toca SL, NO abrir la 2ª mitad en el mismo bloque roto.`
+        };
+      }
+
+      // 6. Default: Confirmación 1m/5m (CHoCH)
+      const fb = fallbackStandard();
+      const entry = (fb.low + fb.high) / 2;
+      const sl = isShort
+        ? Math.max(fb.high, m15.eqh ? m15.eqh.price : fb.high, m15.swingHigh * 0.999) + atr15 * 0.42
+        : Math.max(Math.min(fb.low, m15.eql ? m15.eql.price : fb.low, m15.swingLow * 1.001) - atr15 * 0.42, entry * 0.92);
+      return {
+        ...fb, entry, sl,
+        trigger: isShort
+          ? `Esperar subida al POI (${fmtPrice(fb.low)}–${fmtPrice(fb.high)}), mecha de rechazo o barrido de máximo en 5m/1m, y cierre con cuerpo bajista rompiendo último mínimo (CHoCH ↓).`
+          : `Esperar retroceso al POI (${fmtPrice(fb.low)}–${fmtPrice(fb.high)}), absorción con mecha inferior y cierre con cuerpo alcista rompiendo último techo en 5m/1m (CHoCH ↑).`
+      };
+    }
+
     function refinePoiWith5m(side, basePoi, m5) {
       if (!m5) return { ...basePoi, refined5m: false };
       const cand = side === 'SHORT'
@@ -3675,19 +3909,10 @@
       const macroBias = score >= 2.5 ? 'ALCISTA' : (score <= -2.5 ? 'BAJISTA' : 'NEUTRAL');
       const zoneLabel = m15.rangePos >= 62 ? 'Premium (Oferta)' : (m15.rangePos <= 38 ? 'Descuento (Demanda)' : 'Equilibrio (50%)');
 
-      // Short POI (OB / Breaker / FVG / OTE + 5m Sniper Refinement)
-      const shortPoiRaw = m15.bearOB
-        ? { low: m15.bearOB.low, high: m15.bearOB.high, tag: m15.bearOB.mitigated ? 'OB Bajista 15m mitigado' : 'OB Bajista 15m sin mitigar' }
-        : m15.bearBreaker
-        ? { low: m15.bearBreaker.low, high: m15.bearBreaker.high, tag: 'Breaker Block Bajista 15m' }
-        : m15.bearFVG
-        ? { low: m15.bearFVG.low, high: m15.bearFVG.high, tag: 'FVG Bajista 15m' }
-        : { low: m15.oteBear.low, high: m15.oteBear.high, tag: 'Zona OTE Premium (61.8%–78.6%)' };
-
-      const shortPoiSrc = refinePoiWith5m('SHORT', shortPoiRaw, m5);
-      const shortEntry = (shortPoiSrc.low + shortPoiSrc.high) / 2;
-      const shortProtHigh = Math.max(shortPoiSrc.high, m15.eqh ? m15.eqh.price : shortPoiSrc.high, m15.swingHigh * 0.999);
-      const shortSL = shortProtHigh + atr15 * 0.42;
+      // Style-Aware Short & Long POI Calculation
+      const shortPoiSrc = selectPoiForStyle('SHORT', style, m15, m5, inst, atr15);
+      const shortEntry = shortPoiSrc.entry;
+      const shortSL = shortPoiSrc.sl;
       const shortRisk = Math.max(shortSL - shortEntry, atr15 * 0.75);
 
       const shortTP1 = Math.min(shortEntry - shortRisk * 1.4, m15.eq < shortEntry ? m15.eq : shortEntry - shortRisk * 1.45);
@@ -3696,19 +3921,9 @@
       const shortLiq3 = (inst.pdl && inst.pdl < shortTP2) ? inst.pdl : (h1.eql && h1.eql.price < shortTP2 ? h1.eql.price : (h1.swingLow < shortTP2 ? h1.swingLow : shortEntry - shortRisk * 3.5));
       const shortTP3 = Math.min(shortTP2 - atr15 * 0.5, shortLiq3);
 
-      // Long POI (OB / Breaker / FVG / OTE + 5m Sniper Refinement)
-      const longPoiRaw = m15.bullOB
-        ? { low: m15.bullOB.low, high: m15.bullOB.high, tag: m15.bullOB.mitigated ? 'OB Alcista 15m mitigado' : 'OB Alcista 15m sin mitigar' }
-        : m15.bullBreaker
-        ? { low: m15.bullBreaker.low, high: m15.bullBreaker.high, tag: 'Breaker Block Alcista 15m' }
-        : m15.bullFVG
-        ? { low: m15.bullFVG.low, high: m15.bullFVG.high, tag: 'FVG Alcista 15m' }
-        : { low: m15.oteBull.low, high: m15.oteBull.high, tag: 'Zona OTE Descuento (61.8%–78.6%)' };
-
-      const longPoiSrc = refinePoiWith5m('LONG', longPoiRaw, m5);
-      const longEntry = (longPoiSrc.low + longPoiSrc.high) / 2;
-      const longProtLow = Math.min(longPoiSrc.low, m15.eql ? m15.eql.price : longPoiSrc.low, m15.swingLow * 1.001);
-      const longSL = Math.max(longProtLow - atr15 * 0.42, longEntry * 0.92);
+      const longPoiSrc = selectPoiForStyle('LONG', style, m15, m5, inst, atr15);
+      const longEntry = longPoiSrc.entry;
+      const longSL = longPoiSrc.sl;
       const longRisk = Math.max(longEntry - longSL, atr15 * 0.75);
 
       const longTP1 = Math.max(longEntry + longRisk * 1.4, m15.eq > longEntry ? m15.eq : longEntry + longRisk * 1.45);
@@ -3724,7 +3939,7 @@
         poiLow: shortPoiSrc.low, poiHigh: shortPoiSrc.high,
         entryPrice: shortEntry, entryNote: style, sl: shortSL,
         tp1: shortTP1, tp2: shortTP2, tp3: shortTP3,
-        trigger: `Esperar subida al POI (${fmtPrice(shortPoiSrc.low)}–${fmtPrice(shortPoiSrc.high)}), mecha de rechazo o barrido de máximo en 5m/1m, y cierre con cuerpo bajista rompiendo último mínimo (CHoCH ↓).`,
+        trigger: shortPoiSrc.trigger,
         _triggered: Math.abs((p - shortEntry) / shortEntry) <= 0.0035
       };
 
@@ -3735,7 +3950,7 @@
         poiLow: longPoiSrc.low, poiHigh: longPoiSrc.high,
         entryPrice: longEntry, entryNote: style, sl: longSL,
         tp1: longTP1, tp2: longTP2, tp3: longTP3,
-        trigger: `Esperar retroceso al POI (${fmtPrice(longPoiSrc.low)}–${fmtPrice(longPoiSrc.high)}), absorción con mecha inferior y cierre con cuerpo alcista rompiendo último techo en 5m/1m (CHoCH ↑).`,
+        trigger: longPoiSrc.trigger,
         _triggered: Math.abs((p - longEntry) / longEntry) <= 0.0035
       };
 
@@ -3784,11 +3999,12 @@
 
       const result = {
         symbol: sym,
-        source: 'Motor Sniper + VPVR v1.6.2',
+        source: 'Motor Sniper + VPVR v1.6.3',
         timestamp: new Date().toLocaleString(),
         price: p,
         bias: macroBias,
         zone: zoneLabel,
+        entryStyle: style,
         btcVerdict: btcF.status,
         btcDetail: `${btcF.detail} Fuerza relativa de ${sym}: ${inst.rsLabel}.`,
         quantTiles: buildQuantTilesData(sym, m15, m5, inst),
@@ -3820,7 +4036,7 @@
       renderAnalysis(result, true);
       if (goToAnalysisTab) switchTab('analysis', true);
       haptic(15);
-      showToast('Análisis Sniper + VPVR v1.6.2 listo');
+      showToast('Análisis Sniper + VPVR v1.6.3 listo');
     }
 
     // ==================== GEMINI IA SNIPER ENGINE (DEEP REASONING + AUDIT) ====================
@@ -3910,7 +4126,8 @@
         const major = verMatch ? parseInt(verMatch[1], 10) : 0;
         const minor = verMatch && verMatch[2] ? parseInt(verMatch[2], 10) : 0;
         let score = major * 1000 + minor * 100;
-        if (lower.includes('helium')) score += 60;
+        if (lower.includes('helium')) score += 65;
+        else if (lower.includes('hydrogen')) score += 58;
         else if (lower.includes('-pro')) score += 45;
         else if (lower.includes('-flash') && !lower.includes('lite')) score += 42;
         else if (lower.includes('lite')) score += 20;
@@ -3970,6 +4187,7 @@
     function buildGeminiFallbackChain(primaryModel, availableModels) {
       const preferredOrder = [
         'gemini-4-helium',
+        'gemini-4-hydrogen',
         'gemini-3.8-flash',
         'gemini-3.7-flash',
         'gemini-3.6-flash',
@@ -3992,7 +4210,7 @@
         if (m !== primaryModel && pool.includes(m) && !ordered.includes(m)) ordered.push(m);
       });
       pool.forEach(m => {
-        if (!ordered.includes(m) && /(flash|helium)/i.test(m)) ordered.push(m);
+        if (!ordered.includes(m) && /(flash|helium|hydrogen)/i.test(m)) ordered.push(m);
       });
       pool.forEach(m => {
         if (!ordered.includes(m) && /-pro/i.test(m)) ordered.push(m);
@@ -4089,6 +4307,7 @@
       }
 
       const style = $('selectEntryStyle').value;
+      const styleInfo = getEntryStyleInfo(style);
       const deepThink = $('chkDeepThink').checked;
       const autoFallback = $('chkAutoFallback').checked;
       const userMargin = parseFloat($('inputMargin').value) || 1.3;
@@ -4101,6 +4320,7 @@ Tu estándar de análisis es MILIMÉTRICO, QUIRÚRGICO Y SIN ADORNOS:
 - Evalúas la correlación y fuerza relativa contra BTCUSDT: si BTC empuja en contra o el activo está más débil que BTC para un Long, lo adviertes con firmeza.
 - Detectas trampas antes de proponer entradas: Equilibrio 50% (Judas Swing), compresión Bollinger (falsa ruptura inicial), sobrecarga retail en L/S Ratio y sobre-refinamiento.
 - Respetas matemáticamente el perfil del trader (Margen $${userMargin} USDT a ${userLev}x): el Stop Loss debe ser ESTRUCTURAL (detrás del OB/swing protector), nunca más amplio que la distancia segura de liquidación aislada (~${((1 / Math.max(1, userLev) - 0.005) * 100).toFixed(1)}%), y los TP1/TP2/TP3 deben ubicarse en piscinas reales de liquidez buscando R:R ≥ 1:2 en TP2.
+- ESTILO DE ENTRADA SELECCIONADO POR EL TRADER: "${style}". Regla obligatoria para los escenarios: ${styleInfo.aiRule}
 - Nunca inventas precios fuera de los datos provistos. Siempre verificas antes de responder que en LONG: sl < entryPrice < tp1 < tp2 < tp3, y en SHORT: sl > entryPrice > tp1 > tp2 > tp3.`;
 
       const schemaPrompt = `Ejecuta tu auditoría institucional completa paso a paso y responde en español EXCLUSIVAMENTE con un JSON válido (sin texto ni markdown fuera del JSON) con esta estructura exacta:
@@ -4197,6 +4417,8 @@ Todos los campos price, entryPrice, sl, tp1, tp2, tp3 deben ser números puros (
             marginUsdt: userMargin,
             leverage: userLev,
             entryStyle: style,
+            entryStyleRule: styleInfo.aiRule,
+            hybridHalfMarginUsdt: style.includes('Híbrida') ? Number((userMargin / 2).toFixed(2)) : null,
             approxIsolatedLiqDistPct: Number(((1 / Math.max(1, userLev) - 0.005) * 100).toFixed(2))
           },
           sessionAndKeyLevels: {
@@ -4302,6 +4524,7 @@ Todos los campos price, entryPrice, sl, tp1, tp2, tp3 deben ser números puros (
         const usedFallback = usedModel !== primaryModel;
         parsed.source = `Gemini Sniper IA (${usedModel}${usedThinking ? ' · Thinking' : ''}${usedFallback ? ' · Respaldo auto' : ''})`;
         parsed.timestamp = new Date().toLocaleString();
+        parsed.entryStyle = style;
         if (!parsed.btcVerdict) parsed.btcVerdict = btcF.status;
         if (!parsed.btcDetail) parsed.btcDetail = btcF.detail;
         if (liveQuantTiles) parsed.quantTiles = liveQuantTiles;
@@ -4334,7 +4557,7 @@ Todos los campos price, entryPrice, sl, tp1, tp2, tp3 deben ser números puros (
 
       $('resBadges').innerHTML = `
         <span class="badge badge-gold">Zona: ${escapeHtml(data.zone || '--')}</span>
-        <span class="badge">Estilo: ${escapeHtml($('selectEntryStyle').value)}</span>
+        <span class="badge badge-blue">Estilo: ${escapeHtml(data.entryStyle || $('selectEntryStyle').value)}</span>
       `;
 
       // Render Institutional Quant Telemetry Tiles
@@ -4492,6 +4715,28 @@ Todos los campos price, entryPrice, sl, tp1, tp2, tp3 deben ser números puros (
       } else {
         alertBox.classList.remove('show');
       }
+      updateEntryStyleHint();
+    }
+
+    function updateEntryStyleHint() {
+      const hintEl = $('entryStyleHint');
+      if (!hintEl) return;
+      const style = $('selectEntryStyle').value;
+      const info = getEntryStyleInfo(style);
+      let extra = '';
+      if (style.includes('Híbrida') && state.sizingMode === 'binance') {
+        const marginVal = parseFloat($('inputMargin').value) || 0;
+        const levVal = parseInt($('inputLeverage').value, 10) || 10;
+        const halfMargin = marginVal / 2;
+        const m = getBinanceSizingMetrics(state.activeSymbol, state.lastPrice, halfMargin || 0.5, levVal);
+        if (halfMargin >= m.minMargin) {
+          extra = `<br><span class="text-green">✓ Split 50/50 viable en ${escapeHtml(state.activeSymbol)} (${levVal}x): <b>$${halfMargin.toFixed(2)}</b> Límite + <b>$${halfMargin.toFixed(2)}</b> CHoCH (mín. Binance $${m.minMargin.toFixed(2)} c/u).</span>`;
+        } else {
+          const minTotalHybrid = (m.minMargin * 2).toFixed(2);
+          extra = `<br><span class="text-red">⚠️ Split 50/50 ($${halfMargin.toFixed(2)} c/u) queda bajo el mínimo de Binance ($${m.minMargin.toFixed(2)} a ${levVal}x). Necesitas mínimo <b>$${minTotalHybrid}</b> de margen total o subir apalancamiento.</span>`;
+        }
+      }
+      hintEl.innerHTML = `<strong class="text-gold">${escapeHtml(info.shortLabel)}:</strong> ${escapeHtml(info.desc)}${extra}`;
     }
 
     function applySizingModeUI() {
@@ -4531,8 +4776,11 @@ Todos los campos price, entryPrice, sl, tp1, tp2, tp3 deben ser números puros (
         const rr3 = slDist > 0 ? Math.abs(tp3 - ent) / slDist : 0;
 
         const scScore = sc._score || { prob: 55, tier: 'MEDIA', badgeCls: 'badge-gold', barColor: 'var(--gold)', trigger: sc.trigger || '' };
+        const activeStyleName = sc.entryNote || data.entryStyle || $('selectEntryStyle').value;
+        const activeStyleInfo = getEntryStyleInfo(activeStyleName);
+        const isHybridStyle = activeStyleName.includes('Híbrida');
 
-        let qty = 0, posUsdt = 0, qtyStr = '--', liqWarnHtml = '', riskBoxHtml = '';
+        let qty = 0, posUsdt = 0, qtyStr = '--', liqWarnHtml = '', hybridSplitHtml = '', riskBoxHtml = '';
         let slSub = '', tp1Sub = '', tp2Sub = '', tp3Sub = '';
 
         if (isBnMode) {
@@ -4567,6 +4815,17 @@ Todos los campos price, entryPrice, sl, tp1, tp2, tp3 deben ser números puros (
             liqWarnHtml = `<div class="liq-warn-pill">⚠️ Margen ($${m.margin.toFixed(2)}) por debajo del mínimo de Binance en ${sym} a ${m.lev}x (Mín: $${m.minMargin.toFixed(2)}).</div>`;
           } else if (slHitsLiq) {
             liqWarnHtml = `<div class="liq-warn-pill">⚠️ A ${m.lev}x el SL (${slPct.toFixed(2)}%) roza o supera la liquidación aislada (~${fmtPrice(liqPrice, sym)}). Baja apalancamiento o ajusta el SL.</div>`;
+          }
+
+          if (isHybridStyle) {
+            const halfM = m.margin / 2;
+            const mHalf = getBinanceSizingMetrics(sym, ent, halfM, m.lev);
+            const halfQtyStr = mHalf.qty.toFixed(mHalf.rule.qtyDec);
+            if (!mHalf.belowMin) {
+              hybridSplitHtml = `<div class="hybrid-split-box">⚡ <strong>Split Híbrido (50/50 · ${m.lev}x):</strong> Orden 1 Límite <b>$${halfM.toFixed(2)}</b> (~${halfQtyStr} ${coinName}) en ${fmtPrice(ent, sym)} + Orden 2 CHoCH <b>$${halfM.toFixed(2)}</b> (~${halfQtyStr} ${coinName}) al confirmar giro 1m/5m.</div>`;
+            } else {
+              hybridSplitHtml = `<div class="hybrid-split-box warn">⚠️ <strong>Split Híbrido (50/50):</strong> Cada mitad ($${halfM.toFixed(2)}) queda por debajo del mínimo de Binance ($${m.minMargin.toFixed(2)} a ${m.lev}x). Sube el margen a $${(m.minMargin * 2).toFixed(2)} o entra con 1 sola orden.</div>`;
+            }
           }
 
           riskBoxHtml = `
@@ -4614,9 +4873,10 @@ Todos los campos price, entryPrice, sl, tp1, tp2, tp3 deben ser números puros (
             </div>
 
             ${liqWarnHtml}
+            ${hybridSplitHtml}
 
             <div class="trigger-note">
-              <strong class="text-gold">Gatillo 1m/5m:</strong> ${escapeHtml(scScore.trigger)}
+              <strong class="text-gold">${escapeHtml(activeStyleInfo.triggerLabel)}:</strong> ${escapeHtml(scScore.trigger)}
             </div>
 
             <table class="levels-table selectable">
@@ -4755,6 +5015,9 @@ Todos los campos price, entryPrice, sl, tp1, tp2, tp3 deben ser números puros (
       const lower = m.toLowerCase();
       if (lower === 'gemini-4-helium') {
         return `${m} (G4 Rápido + Thinking — Recomendado)`;
+      }
+      if (lower === 'gemini-4-hydrogen') {
+        return `${m} (G4 Respaldo + Thinking)`;
       }
       if (lower === 'gemini-3.8-flash') {
         return `${m} (Flash más nuevo — Recomendado)`;
@@ -5101,14 +5364,16 @@ Todos los campos price, entryPrice, sl, tp1, tp2, tp3 deben ser números puros (
     });
 
     ['inputMargin', 'inputLeverage', 'inputCapital', 'inputRiskPct', 'selectEntryStyle'].forEach(id => {
-      $(id).addEventListener('input', () => {
+      const handler = () => {
         localStorage.setItem(LS.MARGIN, $('inputMargin').value);
         localStorage.setItem(LS.LEVERAGE, $('inputLeverage').value);
         localStorage.setItem(LS.CAPITAL, $('inputCapital').value);
         localStorage.setItem(LS.RISK, $('inputRiskPct').value);
         localStorage.setItem(LS.STYLE, $('selectEntryStyle').value);
         renderScenariosWithRisk();
-      });
+      };
+      $(id).addEventListener('input', handler);
+      if (id === 'selectEntryStyle') $(id).addEventListener('change', handler);
     });
 
     $('btnAnalyzeLocal').addEventListener('click', () => runLocalSMCAnalysis(true));
