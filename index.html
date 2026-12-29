@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>SMC Analyzer</title>
   <meta name="description" content="Terminal institucional Smart Money Concepts multi-temporalidad con gráfico interactivo zoom/pan, selector Plan A/B, probabilidad SMC, filtro BTC y Gemini IA." />
-  <meta name="theme-color" content="#0B0E11" />
+  <meta name="theme-color" content="#0A0C0F" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
@@ -15,28 +15,29 @@
   <link rel="apple-touch-icon" href="./icon-192.png" />
   <style>
     :root {
-      --bg-main: #0B0E11;
-      --bg-surface: #14181F;
-      --bg-card: #181C24;
-      --bg-card-2: #1F2530;
-      --bg-input: #0F1318;
-      --border: #262C36;
-      --border-soft: rgba(255, 255, 255, 0.06);
-      --text-main: #EAECEF;
-      --text-dim: #848E9C;
+      --bg-main: #0A0C0F;
+      --bg-surface: #0F1216;
+      --bg-card: #12161C;
+      --bg-card-2: #181D25;
+      --bg-input: #0D1014;
+      --border: #222832;
+      --border-soft: rgba(255, 255, 255, 0.055);
+      --text-main: #F2F4F7;
+      --text-dim: #8B949E;
       --gold: #F0B90B;
-      --gold-dim: rgba(240, 185, 11, 0.14);
+      --gold-dim: rgba(240, 185, 11, 0.13);
+      --gold-border: rgba(240, 185, 11, 0.42);
       --green: #0ECB81;
-      --green-dim: rgba(14, 203, 129, 0.14);
+      --green-dim: rgba(14, 203, 129, 0.13);
       --red: #F6465D;
-      --red-dim: rgba(246, 70, 93, 0.14);
+      --red-dim: rgba(246, 70, 93, 0.13);
       --blue: #38BDF8;
-      --blue-dim: rgba(56, 189, 248, 0.14);
+      --blue-dim: rgba(56, 189, 248, 0.13);
       --purple: #A78BFA;
       --radius: 14px;
       --radius-sm: 10px;
-      --topbar-h: 48px;
-      --topnav-h: 50px;
+      --topbar-h: 52px;
+      --bottomnav-h: 60px;
       --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, Arial, sans-serif;
       --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
     }
@@ -76,7 +77,7 @@
     button { cursor: pointer; border: none; background: none; }
     svg { display: inline-block; vertical-align: middle; flex-shrink: 0; }
 
-    /* ==================== NATIVE APP SHELL (TOP NAV) ==================== */
+    /* ==================== NATIVE APP SHELL v2.0 (BOTTOM NAV + RADAR STRIP) ==================== */
     .app-shell {
       display: flex;
       flex-direction: column;
@@ -97,75 +98,136 @@
       justify-content: space-between;
       gap: 10px;
       min-height: calc(var(--topbar-h) + env(safe-area-inset-top));
-      padding: calc(7px + env(safe-area-inset-top)) 12px 6px;
-      background: rgba(11, 14, 17, 0.98);
+      padding: calc(8px + env(safe-area-inset-top)) 12px 7px;
+      background: rgba(10, 12, 15, 0.98);
       border-bottom: 1px solid var(--border-soft);
       z-index: 35;
     }
-    .top-brand { display: flex; align-items: center; gap: 9px; min-width: 0; }
+    .top-brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
     .top-logo {
-      width: 30px; height: 30px; border-radius: 8px;
-      background: var(--gold-dim); border: 1px solid rgba(240, 185, 11, 0.45);
+      width: 34px; height: 34px; border-radius: 9px;
+      background: #121212; border: 1px solid var(--gold-border);
       display: flex; align-items: center; justify-content: center;
-      color: var(--gold); flex-shrink: 0;
+      color: var(--gold); flex-shrink: 0; overflow: hidden;
+      box-shadow: 0 0 0 1px rgba(240, 185, 11, 0.08);
     }
+    .top-logo img { width: 100%; height: 100%; object-fit: cover; display: block; }
     .top-title-wrap { min-width: 0; }
     .top-title {
-      font-size: 15px; font-weight: 800; letter-spacing: -0.2px;
+      font-size: 14.5px; font-weight: 800; letter-spacing: 0.2px;
       white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
       display: flex; align-items: center; gap: 6px;
     }
     .top-sub {
-      font-size: 10.5px; color: var(--text-dim);
+      font-size: 10px; color: var(--text-dim); letter-spacing: 0.35px;
+      text-transform: uppercase;
       white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
     }
     .top-actions { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
     .icon-btn {
+      position: relative;
       width: 34px; height: 34px; border-radius: 9px;
       background: var(--bg-card); border: 1px solid var(--border);
       display: inline-flex; align-items: center; justify-content: center;
-      color: var(--text-main); transition: transform 0.1s, background 0.15s;
+      color: var(--text-main); transition: transform 0.1s, background 0.15s, border-color 0.15s;
     }
     .icon-btn:active { transform: scale(0.92); background: var(--bg-card-2); }
+    .icon-btn.has-alert { border-color: var(--gold-border); color: var(--gold); }
+    .bell-badge {
+      display: none; position: absolute; top: -3px; right: -3px;
+      min-width: 16px; height: 16px; padding: 0 4px; border-radius: 99px;
+      background: var(--gold); color: #0A0C0F;
+      font-size: 9.5px; font-weight: 800; font-family: var(--font-mono);
+      align-items: center; justify-content: center;
+      border: 1.5px solid var(--bg-main);
+    }
+    .bell-badge.show { display: inline-flex; }
 
-    .top-nav {
+    /* Interactive Telemetry & Watchlist Status Strip */
+    .telemetry-strip {
       flex-shrink: 0;
-      display: grid;
-      grid-template-columns: repeat(4, 1fr);
-      align-items: stretch;
-      min-height: var(--topnav-h);
-      padding: 4px 6px 0;
-      background: rgba(16, 20, 26, 0.98);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      padding: 6px 12px;
+      background: var(--bg-surface);
       border-bottom: 1px solid var(--border);
       z-index: 34;
+    }
+    .watch-pill-btn {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 5px 10px; border-radius: 99px;
+      background: var(--gold-dim);
+      border: 1px solid var(--gold-border);
+      color: var(--gold);
+      font-size: 11px; font-weight: 700; letter-spacing: 0.2px;
+      transition: transform 0.1s, background 0.15s;
+      white-space: nowrap;
+    }
+    .watch-pill-btn:active { transform: scale(0.96); background: rgba(240, 185, 11, 0.22); }
+    .radar-pulse {
+      width: 7px; height: 7px; border-radius: 50%;
+      background: var(--gold); box-shadow: 0 0 7px var(--gold);
+      animation: pulse 1.8s infinite; flex-shrink: 0;
+    }
+    .radar-pulse.scanning { background: var(--green); box-shadow: 0 0 7px var(--green); }
+    .btc-mini-pill {
+      display: inline-flex; align-items: center; gap: 5px;
+      padding: 5px 9px; border-radius: 99px;
+      background: var(--bg-card); border: 1px solid var(--border);
+      color: var(--text-main); font-size: 10.5px; font-weight: 700;
+      font-family: var(--font-mono); font-variant-numeric: tabular-nums;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+      max-width: 52%;
+      transition: transform 0.1s, border-color 0.15s;
+    }
+    .btc-mini-pill:active { transform: scale(0.96); border-color: var(--gold-border); }
+
+    /* Fixed Bottom Navigation Bar (5 Tabs) */
+    .bottom-nav {
+      flex-shrink: 0;
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      align-items: stretch;
+      min-height: calc(var(--bottomnav-h) + env(safe-area-inset-bottom));
+      padding: 5px 4px calc(6px + env(safe-area-inset-bottom));
+      background: rgba(13, 16, 21, 0.98);
+      border-top: 1px solid var(--border);
+      z-index: 40;
     }
     .nav-item {
       position: relative;
       display: flex; flex-direction: column; align-items: center; justify-content: center;
-      gap: 2px; padding: 4px 2px 6px;
-      color: var(--text-dim); font-size: 11px; font-weight: 600;
-      border-bottom: 2.5px solid transparent;
+      gap: 3px; padding: 3px 2px;
+      color: var(--text-dim); font-size: 10.5px; font-weight: 600;
+      border-top: 2px solid transparent;
       transition: color 0.15s, border-color 0.18s, transform 0.1s;
     }
-    .nav-item:active { transform: scale(0.94); }
+    .nav-item:active { transform: scale(0.93); }
     .nav-item .nav-icon-wrap {
       width: 38px; height: 24px; border-radius: 99px;
       display: flex; align-items: center; justify-content: center;
       transition: background 0.18s; position: relative;
     }
-    .nav-item.active { color: var(--gold); font-weight: 700; border-bottom-color: var(--gold); }
+    .nav-item.active { color: var(--gold); font-weight: 700; }
     .nav-item.active .nav-icon-wrap { background: var(--gold-dim); }
+    .nav-item.active::before {
+      content: ""; position: absolute; top: -6px; left: 24%; right: 24%;
+      height: 2px; border-radius: 99px; background: var(--gold);
+    }
     .nav-dot {
-      display: none; position: absolute; top: 1px; right: 6px;
+      display: none; position: absolute; top: 1px; right: 5px;
       width: 7px; height: 7px; border-radius: 50%;
       background: var(--green); box-shadow: 0 0 6px var(--green);
     }
     .nav-dot.show { display: block; }
+    .nav-dot.gold { background: var(--gold); box-shadow: 0 0 6px var(--gold); }
 
     .update-banner {
       display: none; flex-shrink: 0; align-items: center; justify-content: space-between;
       gap: 10px;
-      background: linear-gradient(90deg, rgba(240, 185, 11, 0.22), rgba(14, 203, 129, 0.18));
+      background: linear-gradient(90deg, rgba(240, 185, 11, 0.2), rgba(14, 203, 129, 0.14));
       border-bottom: 1px solid var(--gold);
       padding: 8px 14px; font-size: 12.5px; z-index: 25;
     }
@@ -177,9 +239,188 @@
       overflow-x: hidden;
       -webkit-overflow-scrolling: touch;
       overscroll-behavior-y: contain;
-      padding: 12px 12px calc(76px + env(safe-area-inset-bottom));
+      padding: 12px 12px 24px;
       position: relative;
     }
+
+    /* ==================== VIGÍA DASHBOARD VIEW (v2.0) ==================== */
+    .quick-watch-strip {
+      display: flex; align-items: center; gap: 6px;
+      overflow-x: auto; padding: 2px 0 10px; scrollbar-width: none;
+    }
+    .quick-watch-strip::-webkit-scrollbar { display: none; }
+    .q-chip {
+      flex-shrink: 0;
+      display: inline-flex; align-items: center; gap: 5px;
+      padding: 6px 10px; border-radius: 99px;
+      background: var(--bg-card); border: 1px solid var(--border);
+      color: var(--text-dim); font-size: 11px; font-weight: 700;
+      font-family: var(--font-mono); font-variant-numeric: tabular-nums;
+      transition: all 0.15s;
+    }
+    .q-chip:active { transform: scale(0.95); }
+    .q-chip.active {
+      background: var(--gold-dim); border-color: var(--gold-border);
+      color: var(--text-main);
+    }
+    .q-chip.q-edit {
+      border-style: dashed; border-color: var(--gold-border); color: var(--gold);
+    }
+
+    .vigia-hero-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 13px;
+      margin-bottom: 11px;
+      position: relative;
+    }
+    .vigia-hero-card.is-ready { border-color: var(--gold-border); box-shadow: 0 0 0 1px rgba(240,185,11,0.12); }
+    .vigia-hero-top {
+      display: flex; align-items: flex-start; justify-content: space-between;
+      gap: 8px; margin-bottom: 8px;
+    }
+    .vigia-pair-title {
+      font-size: 16.5px; font-weight: 800; letter-spacing: 0.2px;
+      display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
+    }
+    .vigia-status-sub {
+      font-size: 11.5px; color: var(--text-dim); margin-top: 3px;
+      font-family: var(--font-mono); font-variant-numeric: tabular-nums;
+    }
+    .score-pill {
+      display: inline-flex; align-items: center; gap: 4px;
+      padding: 4px 9px; border-radius: 7px;
+      font-size: 11px; font-weight: 800; font-family: var(--font-mono);
+      background: var(--gold); color: #0A0C0F;
+      white-space: nowrap; flex-shrink: 0;
+    }
+    .score-pill.mid { background: var(--gold-dim); color: var(--gold); border: 1px solid var(--gold-border); }
+    .score-pill.low { background: var(--bg-card-2); color: var(--text-dim); border: 1px solid var(--border); }
+
+    .mini-chart-box {
+      position: relative;
+      width: 100%; height: 158px;
+      background: #0C0F14;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      overflow: hidden;
+      margin-bottom: 11px;
+    }
+    #vigiaMiniCanvas { width: 100%; height: 100%; display: block; }
+    .mini-chart-tag {
+      position: absolute; top: 6px; left: 7px;
+      font-size: 9.5px; font-weight: 700; font-family: var(--font-mono);
+      padding: 2px 6px; border-radius: 5px;
+      background: rgba(10, 12, 15, 0.84); border: 1px solid var(--border);
+      color: var(--text-main); pointer-events: none;
+    }
+
+    .vigia-section-label {
+      font-size: 10.5px; font-weight: 800; letter-spacing: 0.7px;
+      text-transform: uppercase; color: var(--gold);
+      margin: 10px 0 6px;
+      display: flex; align-items: center; justify-content: space-between;
+    }
+    .vigia-metrics-list {
+      background: var(--bg-input); border: 1px solid var(--border);
+      border-radius: var(--radius-sm); padding: 9px 10px;
+      font-size: 12px; display: flex; flex-direction: column; gap: 5px;
+      font-variant-numeric: tabular-nums;
+    }
+    .vm-row { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+    .vm-key { color: var(--text-dim); font-weight: 700; font-size: 11px; flex-shrink: 0; }
+    .vm-val { font-family: var(--font-mono); font-size: 11.5px; text-align: right; color: var(--text-main); }
+
+    .vigia-confs { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 7px; }
+    .vigia-ai-box {
+      background: var(--bg-input); border: 1px solid var(--border);
+      border-left: 2.5px solid var(--gold);
+      border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+      padding: 9px 10px; font-size: 12px; color: #D8DEE9;
+      display: flex; flex-direction: column; gap: 7px;
+    }
+    .vigia-plan-table {
+      width: 100%; border-collapse: collapse;
+      background: var(--bg-input); border: 1px solid var(--border);
+      border-radius: var(--radius-sm); overflow: hidden;
+      font-variant-numeric: tabular-nums;
+    }
+    .vigia-plan-table tr { border-bottom: 1px solid var(--border-soft); cursor: pointer; transition: background 0.12s; }
+    .vigia-plan-table tr:last-child { border-bottom: none; }
+    .vigia-plan-table tr:active { background: var(--bg-card-2); }
+    .vigia-plan-table td { padding: 7px 10px; font-size: 12px; }
+    .vigia-plan-table td:first-child { color: var(--text-dim); font-weight: 600; }
+    .vigia-plan-table td:last-child { text-align: right; font-family: var(--font-mono); font-weight: 700; }
+
+    .vigia-actions-row {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 7px; margin-top: 10px;
+    }
+    .vigia-stack-item {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      background: var(--bg-card); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 11px 13px; margin-bottom: 8px;
+      cursor: pointer; transition: border-color 0.15s, background 0.15s, transform 0.1s;
+    }
+    .vigia-stack-item:active { transform: scale(0.985); background: var(--bg-card-2); }
+    .vigia-stack-item.is-ready { border-color: var(--gold-border); }
+    .vigia-stack-left { min-width: 0; }
+    .vigia-stack-head {
+      font-size: 13.5px; font-weight: 800;
+      display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
+    }
+    .vigia-stack-sub {
+      font-size: 11px; color: var(--text-dim); margin-top: 2px;
+      font-family: var(--font-mono); font-variant-numeric: tabular-nums;
+    }
+    .vigia-stack-right { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+
+    /* ==================== INSTITUTIONAL MODALS (WATCHLIST & ALERTS) ==================== */
+    .modal-backdrop {
+      display: none; position: fixed; inset: 0; z-index: 1050;
+      background: rgba(5, 7, 10, 0.78); backdrop-filter: blur(4px);
+      align-items: flex-end; justify-content: center;
+    }
+    .modal-backdrop.show { display: flex; animation: fadeIn 0.16s ease-out; }
+    @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+    .modal-sheet {
+      width: 100%; max-width: 640px; max-height: 86dvh;
+      background: var(--bg-surface);
+      border: 1px solid var(--border); border-bottom: none;
+      border-radius: 18px 18px 0 0;
+      display: flex; flex-direction: column; overflow: hidden;
+      padding-bottom: env(safe-area-inset-bottom);
+      animation: sheetUp 0.2s ease-out;
+    }
+    @keyframes sheetUp { from { transform: translateY(24px); } to { transform: translateY(0); } }
+    .modal-head {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      padding: 13px 15px; border-bottom: 1px solid var(--border);
+      background: var(--bg-card);
+    }
+    .modal-title { font-size: 14.5px; font-weight: 800; display: flex; align-items: center; gap: 7px; }
+    .modal-body {
+      flex: 1; overflow-y: auto; padding: 13px 15px;
+      -webkit-overflow-scrolling: touch;
+    }
+    .watch-mon-row {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      padding: 10px; background: var(--bg-card); border: 1px solid var(--border);
+      border-radius: var(--radius-sm); margin-bottom: 8px;
+    }
+    .watch-prog-bar {
+      height: 4px; width: 100%; background: var(--bg-card-2);
+      border-radius: 99px; overflow: hidden; margin-top: 5px;
+    }
+    .watch-prog-fill { height: 100%; border-radius: 99px; transition: width 0.3s ease; }
+    .alert-feed-card {
+      background: var(--bg-card); border: 1px solid var(--border);
+      border-left: 3px solid var(--gold);
+      border-radius: var(--radius-sm); padding: 10px 11px; margin-bottom: 9px;
+      cursor: pointer;
+    }
+    .alert-feed-card.ready { border-left-color: var(--green); }
+    .alert-feed-card.short.ready { border-left-color: var(--red); }
     .app-viewport::-webkit-scrollbar { width: 4px; }
     .app-viewport::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
 
@@ -393,7 +634,7 @@
       position: relative;
       width: 100%;
       height: clamp(470px, 64dvh, 660px);
-      background: #0D1117;
+      background: #0C0F14;
       border: 1px solid var(--border);
       border-radius: var(--radius-sm);
       overflow: hidden;
@@ -725,7 +966,7 @@
     }
 
     .toast {
-      position: fixed; bottom: calc(env(safe-area-inset-bottom) + 74px); left: 50%;
+      position: fixed; bottom: calc(env(safe-area-inset-bottom) + 72px); left: 50%;
       transform: translateX(-50%) translateY(30px); opacity: 0; pointer-events: none;
       background: #1F2530; border: 1px solid var(--gold); color: var(--text-main);
       padding: 9px 15px; border-radius: 99px; font-size: 12.5px; font-weight: 700;
@@ -740,7 +981,7 @@
     .text-gold { color: var(--gold); }
     .text-blue { color: var(--blue); }
     .text-dim { color: var(--text-dim); }
-    .mono { font-family: var(--font-mono); }
+    .mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
   </style>
 </head>
 <body>
@@ -749,54 +990,45 @@
     <header class="top-bar">
       <div class="top-brand">
         <div class="top-logo">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M3 3v18h18"/><path d="M7 14l4-4 3 3 6-7"/>
+          <img src="./icon-192.png" alt="SMC" onerror="this.style.display='none';this.nextElementSibling.style.display='block';" />
+          <svg style="display:none" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/><line x1="12" y1="3" x2="12" y2="21"/><line x1="3" y1="12" x2="21" y2="12"/>
           </svg>
         </div>
         <div class="top-title-wrap">
           <div class="top-title">
-            <span id="topBarTitle">Mercado Futures</span>
+            <span id="topBarTitle">SMC ANALYZER</span>
             <span id="topSourceBadge" class="badge badge-gold">USDT-M</span>
           </div>
-          <div id="topBarSub" class="top-sub">SMC Sniper + VPVR Engine · v1.6.3</div>
+          <div id="topBarSub" class="top-sub">VIGÍA INSTITUCIONAL · V2.0</div>
         </div>
       </div>
       <div class="top-actions">
         <button id="btnInstallApp" class="btn btn-gold btn-install" style="padding:6px 10px;font-size:11.5px">Instalar</button>
+        <button id="btnAlertsBell" class="icon-btn" title="Alertas del Vigía">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/>
+          </svg>
+          <span id="alertsBellBadge" class="bell-badge">0</span>
+        </button>
         <button id="btnTopRefresh" class="icon-btn" title="Actualizar datos">
           <svg id="iconTopRefresh" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
         </button>
       </div>
     </header>
 
-    <!-- FIXED TOP NAVIGATION BAR (4 TABS) -->
-    <nav class="top-nav" aria-label="Navegación principal">
-      <button class="nav-item active" data-nav="market">
-        <span class="nav-icon-wrap">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-        </span>
-        <span>Mercado</span>
+    <!-- INTERACTIVE TELEMETRY & WATCHLIST MONITOR STRIP -->
+    <div class="telemetry-strip">
+      <button id="btnWatchlistMonitor" class="watch-pill-btn" type="button" title="Ver avance en vivo y editar pares vigilados">
+        <span id="vigiaRadarPulse" class="radar-pulse"></span>
+        <span id="watchPillText">VIGILANDO: 6 PARES</span>
+        <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><polyline points="6 9 12 15 18 9"/></svg>
       </button>
-      <button class="nav-item" data-nav="chart">
-        <span class="nav-icon-wrap">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 5-6"/></svg>
-        </span>
-        <span>Gráfico</span>
+      <button id="topBtcPill" class="btc-mini-pill" type="button" title="Abrir gráfico BTCUSDT">
+        <span class="text-dim">BTC:</span>
+        <span id="topBtcPillText">--</span>
       </button>
-      <button class="nav-item" data-nav="analysis">
-        <span class="nav-icon-wrap">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
-          <span id="analysisNavDot" class="nav-dot"></span>
-        </span>
-        <span>Análisis</span>
-      </button>
-      <button class="nav-item" data-nav="settings">
-        <span class="nav-icon-wrap">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
-        </span>
-        <span>Ajustes</span>
-      </button>
-    </nav>
+    </div>
 
     <!-- PWA AUTO-UPDATE BANNER -->
     <div id="updateBanner" class="update-banner">
@@ -807,8 +1039,30 @@
     <!-- INTERNAL SCROLLABLE VIEWPORT -->
     <main id="appViewport" class="app-viewport">
 
+      <!-- ==================== VIEW 0: VIGÍA (PANEL RADAR EN VIVO) ==================== -->
+      <section id="view-vigia" class="app-view active">
+        <div id="vigiaQuickStrip" class="quick-watch-strip"></div>
+
+        <div id="vigiaScanStatusBar" style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:9px;font-size:11px;color:var(--text-dim);">
+          <span id="vigiaScanMeta" class="mono">Radar sincronizando con Binance...</span>
+          <button id="btnVigiaRescan" class="btn btn-gold-outline" type="button" style="padding:4px 9px;font-size:10.5px">↻ Escanear ahora</button>
+        </div>
+
+        <div id="vigiaFeaturedCard" class="vigia-hero-card">
+          <div style="text-align:center;padding:24px 10px;color:var(--text-dim);font-size:12.5px;">
+            Escaneando 4H · 1H · 15m · 5m de tu watchlist en Binance...
+          </div>
+        </div>
+
+        <div class="vigia-section-label" style="margin-top:12px;">
+          <span>RESTO DE WATCHLIST (ORDENADO POR SCORE)</span>
+          <span id="vigiaOtherCount" class="mono text-dim" style="font-size:10px">--</span>
+        </div>
+        <div id="vigiaOtherList"></div>
+      </section>
+
       <!-- ==================== VIEW 1: MERCADO ==================== -->
-      <section id="view-market" class="app-view active">
+      <section id="view-market" class="app-view">
         <div class="card">
           <div class="breadth-wrap">
             <div class="breadth-labels">
@@ -1122,7 +1376,7 @@
         <!-- Empty State -->
         <div id="analysisEmpty" class="card empty-state">
           <div style="font-size:28px;margin-bottom:6px">🧭</div>
-          <strong style="color:var(--text-main);display:block;margin-bottom:4px">Motor Sniper + VPVR SMC v1.6.3 listo</strong>
+          <strong style="color:var(--text-main);display:block;margin-bottom:4px">Motor Sniper + VPVR SMC v2.0 listo</strong>
           <p style="font-size:12.5px">Auditoría milimétrica en <strong>5 temporalidades (1D · 4H · 1H · 15m · 5m)</strong> con <strong>PDH/PDL, Rango Asia, VWAP, CVD Order Flow, Open Interest, Ratio L/S, Divergencias RSI, Breakers, Bollinger Squeeze</strong> y <strong>Razonamiento Profundo (Thinking)</strong> en Gemini IA.</p>
         </div>
 
@@ -1275,10 +1529,28 @@
           <div class="setting-row">
             <div class="setting-info">
               <strong>Versión instalada</strong>
-              <span>SMC Top-Down Analyzer v1.6.3 Multi-Entradas SMC</span>
+              <span>SMC Top-Down Analyzer v2.0 · Vigía Institucional</span>
             </div>
             <button id="btnForceReload" class="btn" style="padding:6px 10px;font-size:11.5px">Buscar actualización</button>
           </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div class="card-title">◎ Radar Vigía &amp; Watchlist</div>
+            <button id="btnSettingsOpenWatchModal" class="btn btn-gold-outline" type="button" style="padding:5px 9px;font-size:11px">Editar pares</button>
+          </div>
+          <div class="risk-grid">
+            <div class="field">
+              <label for="inputVigiaMinScore">Score Mín. Alerta (%)</label>
+              <input id="inputVigiaMinScore" class="input-box mono" type="number" min="40" max="95" step="1" value="68" />
+            </div>
+            <div class="field">
+              <label for="inputVigiaMaxDist">Dist. Máx. POI (%)</label>
+              <input id="inputVigiaMaxDist" class="input-box mono" type="number" min="0.2" max="10" step="0.1" value="1.6" />
+            </div>
+          </div>
+          <p class="text-dim" style="font-size:11.5px;">Mismos umbrales que <code>vigia_smc.py</code>: cualquier par vigilado que supere este Score cerca de su POI dispara alerta en la campanita superior.</p>
         </div>
 
         <div class="card">
@@ -1290,6 +1562,87 @@
         </div>
       </section>
     </main>
+
+    <!-- FIXED BOTTOM NAVIGATION BAR (5 TABS — THUMB FRIENDLY) -->
+    <nav class="bottom-nav" aria-label="Navegación principal">
+      <button class="nav-item active" data-nav="vigia">
+        <span class="nav-icon-wrap">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/><line x1="12" y1="3" x2="12" y2="7"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
+          <span id="vigiaNavDot" class="nav-dot gold"></span>
+        </span>
+        <span>Vigía</span>
+      </button>
+      <button class="nav-item" data-nav="market">
+        <span class="nav-icon-wrap">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+        </span>
+        <span>Mercado</span>
+      </button>
+      <button class="nav-item" data-nav="chart">
+        <span class="nav-icon-wrap">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 5-6"/></svg>
+        </span>
+        <span>Gráfico</span>
+      </button>
+      <button class="nav-item" data-nav="analysis">
+        <span class="nav-icon-wrap">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+          <span id="analysisNavDot" class="nav-dot"></span>
+        </span>
+        <span>Análisis</span>
+      </button>
+      <button class="nav-item" data-nav="settings">
+        <span class="nav-icon-wrap">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+        </span>
+        <span>Ajustes</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- MODAL 1: MONITOR EN VIVO Y EDITOR DE WATCHLIST -->
+  <div id="watchlistModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-label="Monitor de pares vigilados">
+    <div class="modal-sheet">
+      <div class="modal-head">
+        <div class="modal-title">
+          <span class="radar-pulse"></span>
+          <span>Monitor Vigía · <span id="watchModalCount" class="text-gold">6 pares</span></span>
+        </div>
+        <button id="btnCloseWatchModal" class="icon-btn" type="button" style="width:30px;height:30px">✕</button>
+      </div>
+      <div class="modal-body">
+        <div style="display:flex;gap:7px;margin-bottom:10px;">
+          <input id="inputAddWatchPair" class="input-box mono" type="text" placeholder="Agregar par (ej: SUIUSDT, AVAX)" autocomplete="off" style="text-transform:uppercase" />
+          <button id="btnAddWatchPair" class="btn btn-gold" type="button">Añadir</button>
+        </div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:11px;">
+          <button id="btnSyncFavsToWatch" class="btn" type="button" style="padding:6px 10px;font-size:11px">★ Importar Favoritas</button>
+          <button id="btnResetDefaultWatch" class="btn" type="button" style="padding:6px 10px;font-size:11px">Restaurar 6 del Bot</button>
+          <button id="btnModalRescan" class="btn btn-gold-outline" type="button" style="padding:6px 10px;font-size:11px;margin-left:auto">↻ Re-escanear</button>
+        </div>
+        <div id="watchMonitorList"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 2: CENTRO DE ALERTAS DEL VIGÍA -->
+  <div id="alertsModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-label="Alertas del Vigía">
+    <div class="modal-sheet">
+      <div class="modal-head">
+        <div class="modal-title">
+          <span class="text-gold">▲</span>
+          <span>Alertas del Vigía</span>
+        </div>
+        <div style="display:flex;gap:6px;align-items:center;">
+          <button id="btnSyncGitHubAlerts" class="btn btn-gold-outline" type="button" style="padding:5px 9px;font-size:10.5px">↻ Bot GitHub</button>
+          <button id="btnCloseAlertsModal" class="icon-btn" type="button" style="width:30px;height:30px">✕</button>
+        </div>
+      </div>
+      <div class="modal-body">
+        <div id="alertsGitHubStatus" class="text-dim mono" style="font-size:10.5px;margin-bottom:9px;"></div>
+        <div id="alertsFeedList"></div>
+      </div>
+    </div>
   </div>
 
   <div id="toast" class="toast"></div>
@@ -1315,13 +1668,34 @@
       AUTO_ANALYZE: 'smc_pwa_auto_analyze',
       HAPTICS: 'smc_pwa_haptics',
       DEEP_THINK: 'smc_pwa_deep_think',
-      AUTO_FALLBACK: 'smc_pwa_auto_fallback'
+      AUTO_FALLBACK: 'smc_pwa_auto_fallback',
+      WATCHLIST: 'smc_pwa_watchlist',
+      VIGIA_MIN_SCORE: 'smc_pwa_vigia_min_score',
+      VIGIA_MAX_DIST: 'smc_pwa_vigia_max_dist'
     };
 
     const INVALID_MODEL_RE = /(tts|audio|image|imagen|veo|video|embedding|aqa|robotics|learnlm|computer-use|live|native-audio|transcribe|whisper|speech|deep-research|nano|bison|gecko|vision|gemma|gemini-1\.0)/i;
 
+    const DEFAULT_WATCHLIST = ['BTCUSDT', 'ETHUSDT', 'THETAUSDT', 'RENDERUSDT', 'SOLUSDT', 'XRPUSDT'];
+
     const state = {
-      activeTab: 'market',
+      activeTab: 'vigia',
+      watchlist: (() => {
+        try {
+          const w = JSON.parse(localStorage.getItem(LS.WATCHLIST) || 'null');
+          return Array.isArray(w) && w.length ? w : [...DEFAULT_WATCHLIST];
+        } catch { return [...DEFAULT_WATCHLIST]; }
+      })(),
+      vigiaMinScore: parseInt(localStorage.getItem(LS.VIGIA_MIN_SCORE) || '68', 10),
+      vigiaMaxDist: parseFloat(localStorage.getItem(LS.VIGIA_MAX_DIST) || '1.6'),
+      vigiaResults: {},
+      vigiaSelectedSym: null,
+      vigiaScanning: false,
+      vigiaLastScanAt: 0,
+      vigiaAiNotes: {},
+      vigiaPollTimer: null,
+      githubBotAlerts: [],
+      githubBotLastSync: null,
       analysisMode: 'live',
       marketSource: 'futures',
       allCoins: [],
@@ -1410,10 +1784,11 @@
 
     // ==================== NATIVE NAVIGATION ====================
     const TAB_META = {
-      market: { title: 'Mercado Futures', sub: 'Escáner en vivo · Top Ganadoras y Perdedoras' },
-      chart: { title: () => state.activeSymbol, sub: () => `Gráfico SMC + VPVR · ${state.activeTf.toUpperCase()} · Zoom & Pan` },
-      analysis: { title: 'Análisis SMC Pro', sub: 'Probabilidad · Veredicto · Swings · OBs · Filtro BTC' },
-      settings: { title: 'Ajustes & Historial', sub: 'API Key, modelo Gemini y análisis guardados' }
+      vigia: { title: 'SMC ANALYZER', sub: 'VIGÍA INSTITUCIONAL · V2.0' },
+      market: { title: 'MERCADO FUTURES', sub: 'ESCÁNER EN VIVO · TOP GANADORAS Y PERDEDORAS' },
+      chart: { title: () => state.activeSymbol, sub: () => `GRÁFICO SMC + VPVR · ${state.activeTf.toUpperCase()} · ZOOM & PAN` },
+      analysis: { title: 'ANÁLISIS SMC PRO', sub: 'AUDITORÍA 5-TF · SCORE SNIPER · FILTRO BTC' },
+      settings: { title: 'AJUSTES & HISTORIAL', sub: 'API GEMINI · RADAR VIGÍA · GUARDADOS' }
     };
 
     function updateTopBar() {
@@ -1437,7 +1812,12 @@
       $('appViewport').scrollTo({ top: 0, behavior: 'instant' });
       updateTopBar();
 
-      if (tab === 'chart') {
+      if (tab === 'vigia') {
+        renderVigiaDashboard();
+        if (!state.vigiaLastScanAt || (Date.now() - state.vigiaLastScanAt) > 45000) {
+          scanVigiaWatchlist(false);
+        }
+      } else if (tab === 'chart') {
         updatePlanSwitchUI();
         requestAnimationFrame(() => drawChart());
       } else if (tab === 'analysis') {
@@ -2471,6 +2851,14 @@
       ['chartBtcBadge', 'analysisBtcBadge'].forEach(id => {
         if ($(id)) { $(id).textContent = f.status; $(id).className = 'badge ' + f.badgeCls; }
       });
+      const pillTxt = $('topBtcPillText');
+      if (pillTxt) {
+        const bPrice = state.btcContext.price ? '$' + Math.round(state.btcContext.price).toLocaleString('en-US') : '';
+        const arrow = f.dir.includes('ALCISTA') ? '▲' : f.dir.includes('BAJISTA') ? '▼' : '•';
+        const cls = f.dir.includes('ALCISTA') ? 'text-green' : f.dir.includes('BAJISTA') ? 'text-red' : 'text-gold';
+        pillTxt.className = cls;
+        pillTxt.textContent = `${arrow} ${f.status}${bPrice ? ' (' + bPrice + ')' : ''}`;
+      }
     }
 
     async function loadMarketEcosystem() {
@@ -2991,7 +3379,7 @@
       const chartH = H - padT - padB - rsiH - 14;
       const rsiTop = padT + chartH + 14;
 
-      ctx.fillStyle = '#0D1117';
+      ctx.fillStyle = '#0C0F14';
       ctx.fillRect(0, 0, W, H);
 
       const analysis = analyzeTimeframeData(klines);
@@ -3999,7 +4387,7 @@
 
       const result = {
         symbol: sym,
-        source: 'Motor Sniper + VPVR v1.6.3',
+        source: 'Motor Sniper + VPVR v2.0',
         timestamp: new Date().toLocaleString(),
         price: p,
         bias: macroBias,
@@ -4036,7 +4424,7 @@
       renderAnalysis(result, true);
       if (goToAnalysisTab) switchTab('analysis', true);
       haptic(15);
-      showToast('Análisis Sniper + VPVR v1.6.3 listo');
+      showToast('Análisis Sniper + VPVR v2.0 listo');
     }
 
     // ==================== GEMINI IA SNIPER ENGINE (DEEP REASONING + AUDIT) ====================
@@ -5118,7 +5506,8 @@ Todos los campos price, entryPrice, sl, tp1, tp2, tp3 deben ser números puros (
     $('btnTopRefresh').addEventListener('click', () => {
       haptic(10);
       refreshBtcContext(true);
-      if (state.activeTab === 'market') loadMarketEcosystem();
+      if (state.activeTab === 'vigia') scanVigiaWatchlist(true);
+      else if (state.activeTab === 'market') loadMarketEcosystem();
       else fetchSymbolAllTF(state.activeSymbol, true);
     });
 
@@ -5504,6 +5893,914 @@ Todos los campos price, entryPrice, sl, tp1, tp2, tp3 deben ser números puros (
       showToast('Historial borrado');
     });
 
+
+    // ==================== VIGÍA v2.0 LIVE MULTI-PAIR ENGINE (PARITY WITH vigia_smc.py) ====================
+    function saveWatchlist() {
+      localStorage.setItem(LS.WATCHLIST, JSON.stringify(state.watchlist));
+      updateWatchPillUI();
+    }
+
+    function updateWatchPillUI(progressText = null) {
+      const count = state.watchlist.length;
+      const pulse = $('vigiaRadarPulse');
+      const pill = $('watchPillText');
+      if (pulse) pulse.classList.toggle('scanning', state.vigiaScanning);
+      if (pill) {
+        pill.textContent = progressText || `VIGILANDO: ${count} ${count === 1 ? 'PAR' : 'PARES'}`;
+      }
+      if ($('watchModalCount')) $('watchModalCount').textContent = `${count} ${count === 1 ? 'par' : 'pares'}`;
+    }
+
+    function getBtcSimpleDir() {
+      const f = getBtcFilterSummary();
+      if (f.dir.includes('ALCISTA')) return 'ALCISTA';
+      if (f.dir.includes('BAJISTA')) return 'BAJISTA';
+      return 'NEUTRAL';
+    }
+
+    function evaluateVigiaReady(sym, side, p, entry, poi, inPoi, sl, tp1, tp2, score, btcDir, m15, m5, k5) {
+      const isLong = side === 'LONG';
+      const liveRisk = isLong ? (p - sl) : (sl - p);
+      const liveReward2 = isLong ? (tp2 - p) : (p - tp2);
+      const slPct = (p > 0 && liveRisk > 0) ? (liveRisk / p) * 100 : 0;
+      const liveRr2 = (liveRisk > 0 && liveReward2 > 0) ? (liveReward2 / liveRisk) : 0;
+      const fail = { ready: false, slPct, liveRr2, tag: '' };
+
+      const btcOk = (sym === 'BTCUSDT') || (btcDir === (isLong ? 'ALCISTA' : 'BAJISTA'));
+      if (score < 76 || !btcOk || !m5 || !k5 || k5.length < 6) return fail;
+
+      const touchedRecent = inPoi || k5.slice(-4).some(k => k.l <= poi.high * 1.0015 && k.h >= poi.low * 0.9985);
+      const distOk = inPoi || (Math.abs((p - entry) / p) * 100 <= 0.70);
+      const validTp1 = isLong ? (p < tp1) : (p > tp1);
+      const spanTp1 = Math.abs(tp1 - entry);
+      const progress = spanTp1 > 0 ? (isLong ? (p - entry) / spanTp1 : (entry - p) / spanTp1) : 0;
+      if (!(touchedRecent && distOk && validTp1 && progress <= 0.35)) return fail;
+
+      const lastClosed = k5[k5.length - 2];
+      const bodyOk = isLong ? (lastClosed.c > lastClosed.o) : (lastClosed.c < lastClosed.o);
+      const ev5 = m5.structure.lastEvent;
+      const dirStr = isLong ? 'ALCISTA' : 'BAJISTA';
+      const recentBreak = Boolean(ev5 && ev5.dir === dirStr && ev5.breakIdx >= k5.length - 6);
+      const bias5Ok = m5.bias.includes(dirStr) && bodyOk;
+      if (!(recentBreak || bias5Ok)) return fail;
+
+      const of15 = m15.orderFlow;
+      const of5 = m5.orderFlow;
+      const of15Ok = Boolean(of15 && (isLong ? of15.netDeltaPct >= 0 : of15.netDeltaPct <= 0));
+      const of5Ok = Boolean(of5 && (isLong ? of5.netDeltaPct >= 2 : of5.netDeltaPct <= -2));
+      if (!(of15Ok && of5Ok)) return fail;
+      if (liveRr2 < 1.8) return fail;
+
+      return { ready: true, slPct, liveRr2, tag: recentBreak ? `${ev5.type} 5m` : '5m alineado' };
+    }
+
+    async function evaluateVigiaSymbol(sym, btcDir) {
+      const base = API_BASES[state.marketSource];
+      const [raw4h, raw1h, raw15m, raw5m] = await Promise.all([
+        fetchJson(`${base}/klines?symbol=${sym}&interval=4h&limit=140`),
+        fetchJson(`${base}/klines?symbol=${sym}&interval=1h&limit=140`),
+        fetchJson(`${base}/klines?symbol=${sym}&interval=15m&limit=140`),
+        fetchJson(`${base}/klines?symbol=${sym}&interval=5m&limit=100`)
+      ]);
+
+      const k4h = parseKlines(raw4h), k1h = parseKlines(raw1h), k15 = parseKlines(raw15m), k5 = parseKlines(raw5m);
+      const h4 = analyzeTimeframeData(k4h);
+      const h1 = analyzeTimeframeData(k1h);
+      const m15 = analyzeTimeframeData(k15);
+      const m5 = analyzeTimeframeData(k5);
+      if (!h4 || !h1 || !m15) return null;
+
+      const p = m15.price;
+      const coinInfo = state.allCoins.find(c => c.symbol === sym);
+      const pct24h = coinInfo ? coinInfo.pct : null;
+
+      let macroPts = 0;
+      [[h4.bias, 2.5], [h1.bias, 1.5]].forEach(([b, w]) => {
+        if (b.includes('ALCISTA')) macroPts += w;
+        else if (b.includes('BAJISTA')) macroPts -= w;
+      });
+      if (sym !== 'BTCUSDT') {
+        macroPts += btcDir === 'ALCISTA' ? 1 : (btcDir === 'BAJISTA' ? -1 : 0);
+      }
+
+      if (macroPts > -2.0 && macroPts < 2.0) {
+        return {
+          sym, side: 'NEUTRAL', status: 'NEUTRAL', price: p, pct24h, score: 35,
+          distPct: null, inPoi: false, poi: null, entry: null, sl: null, tp1: null, tp2: null, rr2: null,
+          vp: m15.vp, eqh: m15.eqh, eql: m15.eql, of: m15.orderFlow, rsi15: m15.rsi14,
+          btcDir, reasons: ['Macro lateral (4H/1H mixto)'], readyToEnter: false, readyTag: '',
+          k15: k15.slice(-52), updatedAt: Date.now()
+        };
+      }
+
+      const side = macroPts >= 2.0 ? 'LONG' : 'SHORT';
+      const isLong = side === 'LONG';
+      const atr = Math.max(m15.atr, p * 0.0022);
+
+      let rawPoi;
+      if (isLong) {
+        if (m15.bullOB) rawPoi = { low: m15.bullOB.low, high: m15.bullOB.high, tag: `OB Alcista 15m ${m15.bullOB.mitigated ? 'mitigado' : 'sin mitigar'}` };
+        else if (m15.bullBreaker) rawPoi = { low: m15.bullBreaker.low, high: m15.bullBreaker.high, tag: 'Breaker Alcista 15m' };
+        else if (m15.bullFVG) rawPoi = { low: m15.bullFVG.low, high: m15.bullFVG.high, tag: 'FVG Alcista 15m' };
+        else rawPoi = { low: m15.oteBull.low, high: m15.oteBull.high, tag: 'OTE Descuento' };
+      } else {
+        if (m15.bearOB) rawPoi = { low: m15.bearOB.low, high: m15.bearOB.high, tag: `OB Bajista 15m ${m15.bearOB.mitigated ? 'mitigado' : 'sin mitigar'}` };
+        else if (m15.bearBreaker) rawPoi = { low: m15.bearBreaker.low, high: m15.bearBreaker.high, tag: 'Breaker Bajista 15m' };
+        else if (m15.bearFVG) rawPoi = { low: m15.bearFVG.low, high: m15.bearFVG.high, tag: 'FVG Bajista 15m' };
+        else rawPoi = { low: m15.oteBear.low, high: m15.oteBear.high, tag: 'OTE Premium' };
+      }
+
+      const poi = refinePoiWith5m(side, rawPoi, m5);
+      const entry = (poi.low + poi.high) / 2;
+
+      let sl, risk, tp1, tp2;
+      if (isLong) {
+        const protLow = Math.min(poi.low, m15.eql ? m15.eql.price : poi.low, m15.swingLow * 1.001);
+        sl = Math.max(protLow - atr * 0.42, entry * 0.92);
+        risk = Math.max(entry - sl, atr * 0.75);
+        tp1 = Math.max(entry + risk * 1.4, m15.eq > entry ? m15.eq : entry + risk * 1.45);
+        const liqT = (m15.eqh && m15.eqh.price > tp1) ? m15.eqh.price : (m15.swingHigh > tp1 ? m15.swingHigh : entry + risk * 2.4);
+        tp2 = Math.max(tp1 + atr * 0.4, liqT);
+      } else {
+        const protHigh = Math.max(poi.high, m15.eqh ? m15.eqh.price : poi.high, m15.swingHigh * 0.999);
+        sl = protHigh + atr * 0.42;
+        risk = Math.max(sl - entry, atr * 0.75);
+        tp1 = Math.min(entry - risk * 1.4, m15.eq < entry ? m15.eq : entry - risk * 1.45);
+        const liqT = (m15.eql && m15.eql.price < tp1) ? m15.eql.price : (m15.swingLow < tp1 ? m15.swingLow : entry - risk * 2.4);
+        tp2 = Math.min(tp1 - atr * 0.4, liqT);
+      }
+
+      let score = 20;
+      const reasons = ['HTF a favor'];
+      const m15Ok = isLong ? m15.bias.includes('ALCISTA') : m15.bias.includes('BAJISTA');
+      const m5Ok = Boolean(m5 && (isLong ? m5.bias.includes('ALCISTA') : m5.bias.includes('BAJISTA')));
+      score += (m15Ok && m5Ok) ? 15 : ((m15Ok || m5Ok) ? 9 : 3);
+
+      if (sym === 'BTCUSDT' || (isLong && btcDir === 'ALCISTA') || (!isLong && btcDir === 'BAJISTA')) {
+        score += 15; reasons.push('BTC a favor');
+      } else if (btcDir === 'NEUTRAL') score += 8;
+      else score += 2;
+
+      const poiL = poi.tag.toLowerCase();
+      let poiPts = 4 + ((poiL.includes('ob') || poiL.includes('breaker')) ? 5 : 0) + ((poiL.includes('fvg') || poiL.includes('5m')) ? 3 : 0) + (poiL.includes('sin mitigar') ? 2 : 0);
+      const vp = m15.vp;
+      if (vp && [vp.poc, vp.vah, vp.val].some(lv => Math.abs((entry - lv) / entry) <= 0.0065)) {
+        poiPts += 3; reasons.push('Confluencia VPVR');
+      }
+      score += Math.min(15, poiPts);
+
+      let ofPts = 5;
+      if (m15.orderFlow) {
+        const dPct = m15.orderFlow.netDeltaPct;
+        if ((isLong && dPct >= 3) || (!isLong && dPct <= -3)) ofPts += 3;
+        else if ((isLong && dPct <= -6) || (!isLong && dPct >= 6)) ofPts -= 2;
+        if (m15.orderFlow.divergence) {
+          if ((isLong && m15.orderFlow.divergence.includes('ALCISTA')) || (!isLong && m15.orderFlow.divergence.includes('BAJISTA'))) {
+            ofPts += 2; reasons.push(isLong ? 'Absorción CVD' : 'Distribución CVD');
+          }
+        }
+      }
+      score += Math.max(1, Math.min(10, ofPts));
+
+      let liqPts = 4;
+      const hasSweep = Boolean(isLong ? m15.sweeps.lastBullSweep : m15.sweeps.lastBearSweep);
+      if (hasSweep) { liqPts += 4; reasons.push('Barrido liquidez'); }
+      if ((isLong && m15.eqh) || (!isLong && m15.eql)) { liqPts += 2; reasons.push(isLong ? 'Objetivo EQH' : 'Objetivo EQL'); }
+      score += Math.min(10, liqPts);
+
+      const rr2 = Math.abs(tp2 - entry) / Math.max(Math.abs(entry - sl), 1e-9);
+      score += rr2 >= 2.2 ? 10 : (rr2 >= 1.7 ? 7 : (rr2 >= 1.3 ? 5 : 2));
+
+      const distPct = Math.abs((p - entry) / p) * 100;
+      const inPoi = p >= poi.low && p <= poi.high;
+      const slBroken = (isLong && p <= sl) || (!isLong && p >= sl);
+      score += (inPoi || distPct <= 1.8) ? 5 : (distPct <= 4.0 ? 3 : 1);
+      score = Math.max(12, Math.min(96, Math.round(slBroken ? score - 30 : score)));
+
+      const readyInfo = slBroken
+        ? { ready: false, slPct: 0, liveRr2: 0, tag: '' }
+        : evaluateVigiaReady(sym, side, p, entry, poi, inPoi, sl, tp1, tp2, score, btcDir, m15, m5, k5);
+
+      const slPct = entry > 0 ? (Math.abs(sl - entry) / entry) * 100 : 0;
+      let status = 'VIGILANCIA';
+      if (slBroken) status = 'INVALIDADO';
+      else if (readyInfo.ready) status = 'EJECUCION';
+      else if (score >= state.vigiaMinScore && (inPoi || distPct <= state.vigiaMaxDist)) status = 'RADAR';
+
+      return {
+        sym, side, status, price: p, pct24h, score, distPct, inPoi, slBroken,
+        poi, entry, sl, slPct, tp1, tp2, rr2,
+        vp, eqh: m15.eqh, eql: m15.eql, of: m15.orderFlow, rsi15: m15.rsi14,
+        btcDir, reasons: reasons.slice(0, 4),
+        readyToEnter: readyInfo.ready, readySlPct: readyInfo.slPct, readyRr2: readyInfo.liveRr2, readyTag: readyInfo.tag,
+        k15: k15.slice(-52), updatedAt: Date.now()
+      };
+    }
+
+    function getSortedVigiaList() {
+      const rank = { EJECUCION: 4, RADAR: 3, VIGILANCIA: 2, NEUTRAL: 1, INVALIDADO: 0 };
+      return state.watchlist
+        .map(sym => state.vigiaResults[sym] || { sym, side: 'NEUTRAL', status: 'CARGANDO', score: 0, distPct: null, price: null })
+        .sort((a, b) => (rank[b.status] || 0) - (rank[a.status] || 0) || (b.score || 0) - (a.score || 0));
+    }
+
+    async function scanVigiaWatchlist(showFeedback = false) {
+      if (state.vigiaScanning) return;
+      state.vigiaScanning = true;
+      updateWatchPillUI(`ESCANEANDO 0/${state.watchlist.length}...`);
+      if ($('iconTopRefresh')) $('iconTopRefresh').classList.add('spin');
+      if ($('vigiaScanMeta')) $('vigiaScanMeta').textContent = `Escaneando ${state.watchlist.length} pares (4H · 1H · 15m · 5m)...`;
+
+      try {
+        await refreshBtcContext(false);
+        const btcDir = getBtcSimpleDir();
+        let done = 0;
+        const list = [...state.watchlist];
+
+        for (let i = 0; i < list.length; i += 3) {
+          const batch = list.slice(i, i + 3);
+          const resArr = await Promise.all(batch.map(sym => evaluateVigiaSymbol(sym, btcDir).catch(() => null)));
+          resArr.forEach(item => {
+            done++;
+            if (item) state.vigiaResults[item.sym] = item;
+          });
+          updateWatchPillUI(`ESCANEANDO ${done}/${list.length}...`);
+          renderVigiaDashboard();
+        }
+
+        state.vigiaLastScanAt = Date.now();
+        const sorted = getSortedVigiaList();
+        if (!state.vigiaSelectedSym || !state.watchlist.includes(state.vigiaSelectedSym)) {
+          state.vigiaSelectedSym = sorted[0]?.sym || state.watchlist[0];
+        }
+        updateAlertsIndicators();
+        renderVigiaDashboard();
+        renderWatchMonitorModal();
+        if (showFeedback) {
+          haptic(12);
+          showToast(`Radar actualizado (${list.length} pares)`);
+        }
+      } finally {
+        state.vigiaScanning = false;
+        updateWatchPillUI();
+        if ($('iconTopRefresh')) $('iconTopRefresh').classList.remove('spin');
+        if ($('vigiaScanMeta')) {
+          const tStr = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+          const hits = Object.values(state.vigiaResults).filter(r => state.watchlist.includes(r.sym) && (r.status === 'EJECUCION' || r.status === 'RADAR')).length;
+          $('vigiaScanMeta').textContent = `Actualizado ${tStr} · ${hits} ${hits === 1 ? 'alerta activa' : 'alertas activas'}`;
+        }
+      }
+    }
+
+    function updateAlertsIndicators() {
+      const activeAlerts = getSortedVigiaList().filter(r => r.status === 'EJECUCION' || r.status === 'RADAR');
+      const total = activeAlerts.length + state.githubBotAlerts.length;
+      const badge = $('alertsBellBadge');
+      const bell = $('btnAlertsBell');
+      const dot = $('vigiaNavDot');
+      if (badge) {
+        badge.textContent = String(Math.min(99, total));
+        badge.classList.toggle('show', total > 0);
+      }
+      if (bell) bell.classList.toggle('has-alert', total > 0);
+      if (dot) dot.classList.toggle('show', activeAlerts.length > 0);
+    }
+
+    function drawVigiaMiniChart(item) {
+      const canvas = $('vigiaMiniCanvas');
+      if (!canvas || !item || !item.k15 || !item.k15.length) return;
+      const rect = canvas.getBoundingClientRect();
+      if (rect.width < 20) return;
+
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = Math.round(rect.width * dpr);
+      canvas.height = Math.round(rect.height * dpr);
+      const ctx = canvas.getContext('2d');
+      ctx.scale(dpr, dpr);
+
+      const W = rect.width, H = rect.height;
+      const padR = 54, padT = 16, padB = 10;
+      const plotW = W - padR;
+      const chartH = H - padT - padB;
+
+      ctx.fillStyle = '#0C0F14';
+      ctx.fillRect(0, 0, W, H);
+
+      const kl = item.k15;
+      const n = kl.length;
+      let minP = Math.min(...kl.map(k => k.l));
+      let maxP = Math.max(...kl.map(k => k.h));
+
+      if (item.poi) {
+        const span0 = Math.max(maxP - minP, maxP * 0.005);
+        if (Math.abs(item.poi.high - item.price) < span0 * 2.5) maxP = Math.max(maxP, item.poi.high);
+        if (Math.abs(item.poi.low - item.price) < span0 * 2.5) minP = Math.min(minP, item.poi.low);
+      }
+      const mrg = (maxP - minP) * 0.1 || maxP * 0.004;
+      minP -= mrg; maxP += mrg;
+
+      const yOf = (p) => padT + ((maxP - p) / (maxP - minP)) * chartH;
+      const stepX = plotW / (n + 5);
+      const xOf = (i) => i * stepX + stepX / 2;
+
+      ctx.strokeStyle = 'rgba(255,255,255,0.04)';
+      ctx.lineWidth = 1;
+      for (let i = 0; i <= 3; i++) {
+        const y = padT + (chartH / 3) * i;
+        ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(plotW, y); ctx.stroke();
+      }
+
+      if (item.vp && item.vp.bins && item.vp.maxBinVol > 0) {
+        const maxBarW = Math.min(plotW * 0.24, 72);
+        item.vp.bins.forEach(b => {
+          if (b.totalVol <= 0 || b.high < minP || b.low > maxP) return;
+          const y1 = yOf(b.high), y2 = yOf(b.low);
+          const bh = Math.max(1.2, (y2 - y1) - 0.6);
+          const bw = (b.totalVol / item.vp.maxBinVol) * maxBarW;
+          const isPoc = b.idx === item.vp.pocIdx;
+          ctx.fillStyle = isPoc ? 'rgba(240, 185, 11, 0.55)' : (b.inVA ? 'rgba(240, 185, 11, 0.18)' : 'rgba(139, 148, 158, 0.10)');
+          ctx.fillRect(plotW - bw, y1, bw, bh);
+        });
+      }
+
+      if (item.poi && item.poi.high >= minP && item.poi.low <= maxP) {
+        const y1 = Math.max(padT, yOf(item.poi.high));
+        const y2 = Math.min(padT + chartH, yOf(item.poi.low));
+        const isShort = item.side === 'SHORT';
+        ctx.fillStyle = isShort ? 'rgba(246, 70, 93, 0.18)' : 'rgba(14, 203, 129, 0.18)';
+        ctx.fillRect(0, y1, plotW, Math.max(4, y2 - y1));
+        ctx.strokeStyle = isShort ? 'rgba(246, 70, 93, 0.7)' : 'rgba(14, 203, 129, 0.7)';
+        ctx.lineWidth = 0.9;
+        ctx.strokeRect(0, y1, plotW, Math.max(4, y2 - y1));
+      }
+
+      if (item.vp) {
+        [
+          { p: item.vp.vah, lbl: 'VAH', col: 'rgba(139, 148, 158, 0.5)' },
+          { p: item.vp.poc, lbl: 'POC', col: 'rgba(240, 185, 11, 0.85)' },
+          { p: item.vp.val, lbl: 'VAL', col: 'rgba(139, 148, 158, 0.5)' }
+        ].forEach(lv => {
+          if (lv.p < minP || lv.p > maxP) return;
+          const y = yOf(lv.p);
+          ctx.save();
+          ctx.strokeStyle = lv.col;
+          ctx.setLineDash([3, 3]);
+          ctx.lineWidth = lv.lbl === 'POC' ? 1.1 : 0.8;
+          ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(plotW, y); ctx.stroke();
+          ctx.setLineDash([]);
+          ctx.fillStyle = lv.lbl === 'POC' ? '#F0B90B' : '#8B949E';
+          ctx.font = 'bold 8.5px ui-monospace, monospace';
+          ctx.fillText(lv.lbl, plotW + 4, y + 3);
+          ctx.restore();
+        });
+      }
+
+      kl.forEach((k, i) => {
+        const cx = xOf(i);
+        const bw = Math.max(1.8, Math.min(7, stepX * 0.65));
+        const up = k.c >= k.o;
+        const col = up ? '#0ECB81' : '#F6465D';
+        ctx.strokeStyle = col;
+        ctx.fillStyle = col;
+        ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.moveTo(cx, yOf(k.h)); ctx.lineTo(cx, yOf(k.l)); ctx.stroke();
+        const top = yOf(Math.max(k.o, k.c)), bot = yOf(Math.min(k.o, k.c));
+        ctx.fillRect(cx - bw / 2, top, bw, Math.max(1.4, bot - top));
+      });
+
+      const curY = yOf(item.price);
+      if (curY >= padT && curY <= padT + chartH) {
+        ctx.fillStyle = '#F0B90B';
+        ctx.fillRect(plotW + 2, curY - 7, padR - 4, 14);
+        ctx.fillStyle = '#0A0C0F';
+        ctx.font = 'bold 8.5px ui-monospace, monospace';
+        ctx.fillText(fmtPrice(item.price, item.sym), plotW + 4, curY + 3);
+      }
+    }
+
+    function renderVigiaDashboard() {
+      const sorted = getSortedVigiaList();
+      if (!state.vigiaSelectedSym || !state.watchlist.includes(state.vigiaSelectedSym)) {
+        state.vigiaSelectedSym = sorted[0]?.sym || state.watchlist[0];
+      }
+
+      const stripEl = $('vigiaQuickStrip');
+      if (stripEl) {
+        stripEl.innerHTML = state.watchlist.map(sym => {
+          const r = state.vigiaResults[sym];
+          const isAct = sym === state.vigiaSelectedSym;
+          let dirHtml = '';
+          if (r && r.side === 'LONG') dirHtml = `<span class="text-green">▲ ${r.score}%</span>`;
+          else if (r && r.side === 'SHORT') dirHtml = `<span class="text-red">▼ ${r.score}%</span>`;
+          else if (r && r.pct24h !== null && r.pct24h !== undefined) {
+            dirHtml = `<span class="${r.pct24h >= 0 ? 'text-green' : 'text-red'}">${r.pct24h >= 0 ? '+' : ''}${r.pct24h.toFixed(1)}%</span>`;
+          }
+          return `<button type="button" class="q-chip ${isAct ? 'active' : ''}" data-vigia-pick="${sym}"><span>${sym.replace('USDT', '')}</span>${dirHtml}</button>`;
+        }).join('') + `<button type="button" class="q-chip q-edit" id="btnQuickEditWatch">+ Editar</button>`;
+      }
+
+      const featured = state.vigiaResults[state.vigiaSelectedSym] || sorted[0];
+      const cardEl = $('vigiaFeaturedCard');
+      if (!cardEl) return;
+
+      if (!featured || featured.status === 'CARGANDO') {
+        cardEl.className = 'vigia-hero-card';
+        cardEl.innerHTML = `<div style="text-align:center;padding:24px 10px;color:var(--text-dim);font-size:12.5px;">Escaneando ${escapeHtml(state.vigiaSelectedSym || 'watchlist')} en Binance (4H · 1H · 15m · 5m)...</div>`;
+      } else {
+        const isLong = featured.side === 'LONG';
+        const isShort = featured.side === 'SHORT';
+        const sideCls = isLong ? 'text-green' : (isShort ? 'text-red' : 'text-dim');
+        const arrow = isLong ? '▲' : (isShort ? '▼' : '•');
+        const scoreCls = featured.score >= 76 ? '' : (featured.score >= state.vigiaMinScore ? 'mid' : 'low');
+        const statusLabel = featured.status === 'EJECUCION'
+          ? 'EJECUCIÓN CONFIRMADA'
+          : featured.inPoi
+            ? 'DENTRO DEL POI'
+            : featured.distPct !== null
+              ? `A ${featured.distPct.toFixed(2)}% DEL POI`
+              : 'SIN POI ACTIVO (LATERAL)';
+
+        const vpTxt = featured.vp
+          ? `POC ${fmtPrice(featured.vp.poc, featured.sym)} · VAH ${fmtPrice(featured.vp.vah, featured.sym)} · VAL ${fmtPrice(featured.vp.val, featured.sym)}`
+          : 'N/A';
+        const eqhTxt = featured.eqh ? `EQH ${fmtPrice(featured.eqh.price, featured.sym)} (${featured.eqh.touches}x)` : 'Sin EQH';
+        const eqlTxt = featured.eql ? `EQL ${fmtPrice(featured.eql.price, featured.sym)} (${featured.eql.touches}x)` : 'Sin EQL';
+        const ofTxt = featured.of
+          ? `CVD ${featured.of.netDeltaPct >= 0 ? '+' : ''}${featured.of.netDeltaPct.toFixed(1)}% (Buy ${featured.of.buyPct.toFixed(0)}%) · RSI ${featured.rsi15 ? featured.rsi15.toFixed(1) : '--'}`
+          : `RSI ${featured.rsi15 ? featured.rsi15.toFixed(1) : '--'}`;
+
+        const aiNote = state.vigiaAiNotes[featured.sym];
+        const hasPlan = featured.entry !== null && featured.sl !== null;
+
+        cardEl.className = 'vigia-hero-card' + ((featured.status === 'EJECUCION' || featured.status === 'RADAR') ? ' is-ready' : '');
+        cardEl.innerHTML = `
+          <div class="vigia-hero-top">
+            <div>
+              <div class="vigia-pair-title">
+                <span>${escapeHtml(featured.sym)}</span>
+                <span class="${sideCls}">${arrow} ${featured.side}</span>
+                <span class="text-dim" style="font-size:12px;font-weight:600">(15m)</span>
+              </div>
+              <div class="vigia-status-sub">
+                <span class="${featured.status === 'EJECUCION' ? 'text-green' : featured.inPoi ? 'text-gold' : ''}">${statusLabel}</span>
+                · Precio <b style="color:var(--text-main)">${fmtPrice(featured.price, featured.sym)}</b>
+              </div>
+            </div>
+            <div class="score-pill ${scoreCls}">Score ${featured.score}%</div>
+          </div>
+
+          <div class="mini-chart-box">
+            <canvas id="vigiaMiniCanvas"></canvas>
+            <div class="mini-chart-tag">${featured.poi ? `POI: ${fmtPrice(featured.poi.low, featured.sym)} – ${fmtPrice(featured.poi.high, featured.sym)}` : '15m · VPVR Activo'}</div>
+          </div>
+
+          <div class="vigia-section-label">
+            <span>Métricas SMC</span>
+            <span class="text-dim mono" style="font-size:10px">BTC ${featured.btcDir}</span>
+          </div>
+          <div class="vigia-metrics-list">
+            <div class="vm-row"><span class="vm-key">POI</span><span class="vm-val">${featured.poi ? `${escapeHtml(featured.poi.tag)} (${fmtPrice(featured.poi.low, featured.sym)}–${fmtPrice(featured.poi.high, featured.sym)})` : 'Sin zona activa'}</span></div>
+            <div class="vm-row"><span class="vm-key">VPVR</span><span class="vm-val">${vpTxt}</span></div>
+            <div class="vm-row"><span class="vm-key">LIQ</span><span class="vm-val">${eqhTxt} · ${eqlTxt}</span></div>
+            <div class="vm-row"><span class="vm-key">FLOW</span><span class="vm-val">${ofTxt}</span></div>
+          </div>
+          <div class="vigia-confs">
+            ${(featured.reasons || []).map(r => `<span class="badge ${r.includes('VPVR') || r.includes('Barrido') ? 'badge-gold' : ''}">${escapeHtml(r)}</span>`).join('')}
+            ${featured.readyToEnter ? `<span class="badge badge-green">✓ ${escapeHtml(featured.readyTag)} + CVD</span>` : ''}
+          </div>
+
+          <div class="vigia-section-label">
+            <span>Filtro IA (Gemini)</span>
+            <button type="button" class="btn btn-gold-outline" data-vigia-ai="${featured.sym}" style="padding:3px 8px;font-size:10px">${aiNote ? '↻ Revalidar' : '✨ Validar con IA'}</button>
+          </div>
+          <div class="vigia-ai-box" id="vigiaAiBox">
+            ${aiNote
+              ? `<span>${escapeHtml(aiNote)}</span>`
+              : `<span class="text-dim">Toca <b>Validar con IA</b> para que Gemini audite OB + VPVR + liquidez de ${escapeHtml(featured.sym)} en 2 líneas directas.</span>`
+            }
+          </div>
+
+          ${hasPlan ? `
+            <div class="vigia-section-label">
+              <span>Plan de Trading <small class="text-dim" style="font-weight:500;text-transform:none">(toca un precio para copiar)</small></span>
+              <span class="badge badge-gold mono">R:R 1:${featured.rr2.toFixed(1)}</span>
+            </div>
+            <table class="vigia-plan-table">
+              <tr data-copy-val="${fmtPrice(featured.entry, featured.sym)}" data-copy-lbl="Entrada"><td>Entrada</td><td class="text-gold">${fmtPrice(featured.entry, featured.sym)}</td></tr>
+              <tr data-copy-val="${fmtPrice(featured.sl, featured.sym)}" data-copy-lbl="Stop Loss"><td>Stop Loss</td><td class="text-red">${fmtPrice(featured.sl, featured.sym)} <small>(-${featured.slPct.toFixed(2)}%)</small></td></tr>
+              <tr data-copy-val="${fmtPrice(featured.tp1, featured.sym)}" data-copy-lbl="TP1"><td>Take Profit 1</td><td class="text-green">${fmtPrice(featured.tp1, featured.sym)}</td></tr>
+              <tr data-copy-val="${fmtPrice(featured.tp2, featured.sym)}" data-copy-lbl="TP2"><td>Take Profit 2</td><td class="text-green">${fmtPrice(featured.tp2, featured.sym)}</td></tr>
+            </table>
+          ` : ''}
+
+          <div class="vigia-actions-row">
+            <button type="button" class="btn btn-gold-outline" data-vigia-chart="${featured.sym}">Gráfico Completo</button>
+            <button type="button" class="btn" data-vigia-copy="${featured.sym}" ${hasPlan ? '' : 'disabled'}>Copiar Parámetros</button>
+          </div>
+          <button type="button" class="btn btn-gold btn-lg" data-vigia-full="${featured.sym}" style="margin-top:7px;padding:10px;">⚡ Auditoría Completa 5-TF (${featured.sym})</button>
+        `;
+
+        requestAnimationFrame(() => drawVigiaMiniChart(featured));
+      }
+
+      const others = sorted.filter(x => x.sym !== state.vigiaSelectedSym);
+      if ($('vigiaOtherCount')) $('vigiaOtherCount').textContent = `${others.length} pares`;
+      const otherEl = $('vigiaOtherList');
+      if (otherEl) {
+        if (!others.length) {
+          otherEl.innerHTML = `<div class="text-dim" style="text-align:center;padding:12px;font-size:12px;">Añade más pares desde <b>Vigilando</b> arriba para monitorearlos en paralelo.</div>`;
+        } else {
+          otherEl.innerHTML = others.map(item => {
+            const isL = item.side === 'LONG', isS = item.side === 'SHORT';
+            const sCls = isL ? 'text-green' : (isS ? 'text-red' : 'text-dim');
+            const arr = isL ? '▲' : (isS ? '▼' : '•');
+            const subTxt = item.status === 'CARGANDO'
+              ? 'Escaneando...'
+              : item.side === 'NEUTRAL'
+                ? `Sin POI activo · ${item.price ? fmtPrice(item.price, item.sym) : '--'}`
+                : `Score ${item.score}% · ${item.inPoi ? 'DENTRO DEL POI' : `A ${item.distPct.toFixed(2)}% del POI`} (${fmtPrice(item.price, item.sym)})`;
+            const badgeHtml = item.status === 'EJECUCION'
+              ? `<span class="badge badge-green">EJECUCIÓN</span>`
+              : item.status === 'RADAR'
+                ? `<span class="badge badge-gold">RADAR</span>`
+                : '';
+            return `
+              <div class="vigia-stack-item ${item.status === 'EJECUCION' || item.status === 'RADAR' ? 'is-ready' : ''}" data-vigia-pick="${item.sym}">
+                <div class="vigia-stack-left">
+                  <div class="vigia-stack-head">
+                    <span>${escapeHtml(item.sym)}</span>
+                    <span class="${sCls}" style="font-size:12px">${arr} ${item.side}</span>
+                    ${badgeHtml}
+                  </div>
+                  <div class="vigia-stack-sub">${subTxt}</div>
+                </div>
+                <div class="vigia-stack-right">
+                  <span class="mono text-dim" style="font-size:16px">›</span>
+                </div>
+              </div>
+            `;
+          }).join('');
+        }
+      }
+    }
+
+    async function askVigiaGeminiQuick(sym) {
+      const item = state.vigiaResults[sym];
+      if (!item) return;
+      const apiKey = (localStorage.getItem(LS.API_KEY) || '').trim();
+      if (!apiKey) {
+        showToast('Configura tu API Key de Gemini en Ajustes');
+        switchTab('settings');
+        return;
+      }
+      const box = $('vigiaAiBox');
+      if (box) box.innerHTML = `<span class="text-gold">Consultando Filtro IA para ${escapeHtml(sym)}...</span>`;
+
+      const summary = [
+        `${item.sym} ${item.side} | Score ${item.score}% | Precio ${fmtPrice(item.price, item.sym)}`,
+        item.poi ? `POI: ${item.poi.tag} (${fmtPrice(item.poi.low, item.sym)}-${fmtPrice(item.poi.high, item.sym)}) | Entrada ${fmtPrice(item.entry, item.sym)} | SL ${fmtPrice(item.sl, item.sym)} | TP1 ${fmtPrice(item.tp1, item.sym)} | TP2 ${fmtPrice(item.tp2, item.sym)}` : 'Sin POI activo',
+        item.vp ? `VPVR: POC ${fmtPrice(item.vp.poc, item.sym)} VAH ${fmtPrice(item.vp.vah, item.sym)} VAL ${fmtPrice(item.vp.val, item.sym)}` : '',
+        `EQH: ${item.eqh ? fmtPrice(item.eqh.price, item.sym) : 'N/A'} | EQL: ${item.eql ? fmtPrice(item.eql.price, item.sym) : 'N/A'}`,
+        item.of ? `CVD: ${item.of.netDeltaPct.toFixed(1)}% (Buy ${item.of.buyPct.toFixed(0)}%) | RSI: ${item.rsi15 ? item.rsi15.toFixed(1) : '--'}` : '',
+        `BTC Macro: ${item.btcDir}`
+      ].join('\n');
+
+      const prompt = 'Eres un trader institucional SMC. En máximo 2 líneas directas y concretas en español (sin markdown ni asteriscos), valida la confluencia OB + VPVR + EQH/EQL de este setup y advierte cualquier trampa o inducción:\n' + summary;
+
+      const primary = localStorage.getItem(LS.MODEL) || 'gemini-4-helium';
+      const chain = [primary, ...buildGeminiFallbackChain(primary, loadCachedGeminiModels())];
+
+      for (const m of chain) {
+        try {
+          const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(m)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+          const resp = await fetch(url, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }], generationConfig: { temperature: 0.15 } })
+          });
+          if (!resp.ok) continue;
+          const data = await resp.json();
+          const parts = data.candidates?.[0]?.content?.parts || [];
+          const txt = [...parts].reverse().find(p => p.text && !p.thought)?.text || '';
+          if (txt.trim()) {
+            state.vigiaAiNotes[sym] = txt.replace(/\*\*/g, '').trim();
+            renderVigiaDashboard();
+            haptic(12);
+            return;
+          }
+        } catch {}
+      }
+      if (box) box.innerHTML = `<span class="text-red">No se pudo obtener respuesta de Gemini. Revisa tu clave o cuota en Ajustes.</span>`;
+    }
+
+    function renderWatchMonitorModal() {
+      const listEl = $('watchMonitorList');
+      if (!listEl) return;
+      updateWatchPillUI();
+      const sorted = getSortedVigiaList();
+      if (!sorted.length) {
+        listEl.innerHTML = `<div class="text-dim" style="text-align:center;padding:18px;font-size:12px;">Tu watchlist está vacía. Agrega al menos un par USDT arriba.</div>`;
+        return;
+      }
+      listEl.innerHTML = sorted.map(item => {
+        const isL = item.side === 'LONG', isS = item.side === 'SHORT';
+        const sCls = isL ? 'text-green' : (isS ? 'text-red' : 'text-dim');
+        const stBadge = item.status === 'EJECUCION'
+          ? `<span class="badge badge-green">EJECUCIÓN</span>`
+          : item.status === 'RADAR'
+            ? `<span class="badge badge-gold">RADAR</span>`
+            : item.status === 'NEUTRAL'
+              ? `<span class="badge">NEUTRAL</span>`
+              : item.status === 'CARGANDO'
+                ? `<span class="badge">...</span>`
+                : `<span class="badge badge-blue">VIGILANDO</span>`;
+        const proxPct = item.inPoi ? 100 : (item.distPct !== null ? Math.max(8, Math.min(98, Math.round(100 - item.distPct * 18))) : 15);
+        const barCol = item.status === 'EJECUCION' ? 'var(--green)' : (item.status === 'RADAR' ? 'var(--gold)' : 'var(--text-dim)');
+        return `
+          <div class="watch-mon-row">
+            <div style="flex:1;min-width:0;cursor:pointer;" data-mon-open="${item.sym}">
+              <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                <strong style="font-size:13px">${escapeHtml(item.sym)}</strong>
+                <span class="${sCls}" style="font-size:11px;font-weight:700">${item.side}</span>
+                ${stBadge}
+                <span class="mono text-dim" style="font-size:11px;margin-left:auto;">Score ${item.score || 0}%</span>
+              </div>
+              <div class="mono text-dim" style="font-size:10.5px;margin-top:2px;">
+                ${item.price ? `Precio ${fmtPrice(item.price, item.sym)}` : 'Cargando'}
+                ${item.inPoi ? ' · <b class="text-gold">DENTRO DEL POI</b>' : (item.distPct !== null ? ` · A ${item.distPct.toFixed(2)}% del POI` : ' · Sin tendencia 4H/1H')}
+              </div>
+              <div class="watch-prog-bar"><div class="watch-prog-fill" style="width:${proxPct}%;background:${barCol}"></div></div>
+            </div>
+            <button type="button" class="btn btn-red" data-mon-del="${item.sym}" style="padding:5px 9px;font-size:11px" title="Quitar">×</button>
+          </div>
+        `;
+      }).join('');
+    }
+
+    async function syncGitHubBotFeed(silent = true) {
+      const statusEl = $('alertsGitHubStatus');
+      if (statusEl && !silent) statusEl.textContent = 'Consultando estado_vigia.json en GitHub...';
+      try {
+        const resp = await fetch('https://raw.githubusercontent.com/camargoeli445-gif/smc-vigia/main/estado_vigia.json?t=' + Date.now());
+        if (!resp.ok) throw new Error('HTTP ' + resp.status);
+        const data = await resp.json();
+        state.githubBotAlerts = Array.isArray(data.alerts) ? data.alerts : [];
+        state.githubBotLastSync = data.updated_at || new Date().toLocaleTimeString();
+        updateAlertsIndicators();
+        renderAlertsModal();
+        if (!silent) showToast('Historial del Bot GitHub sincronizado');
+      } catch {
+        if (statusEl) {
+          statusEl.textContent = 'Mostrando alertas en vivo del Vigía local (el puente 24/7 estado_vigia.json aún no está activado en smc-vigia).';
+        }
+      }
+    }
+
+    function renderAlertsModal() {
+      const feedEl = $('alertsFeedList');
+      const statusEl = $('alertsGitHubStatus');
+      if (!feedEl) return;
+
+      const liveHits = getSortedVigiaList().filter(r => r.status === 'EJECUCION' || r.status === 'RADAR');
+      if (statusEl && state.githubBotLastSync) {
+        statusEl.textContent = `Bot GitHub sincronizado (${state.githubBotLastSync}) · Radar local: ${liveHits.length} activas`;
+      } else if (statusEl && !statusEl.textContent) {
+        statusEl.textContent = `Radar en vivo: ${liveHits.length} ${liveHits.length === 1 ? 'setup activo' : 'setups activos'} (Score ≥ ${state.vigiaMinScore}% · Dist ≤ ${state.vigiaMaxDist}%)`;
+      }
+
+      const cards = [];
+      liveHits.forEach(a => {
+        const isReady = a.status === 'EJECUCION';
+        const isShort = a.side === 'SHORT';
+        cards.push(`
+          <div class="alert-feed-card ${isReady ? 'ready' : ''} ${isShort ? 'short' : ''}" data-alert-open="${a.sym}">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:4px;">
+              <strong style="font-size:13px">${isReady ? 'EJECUCIÓN' : 'RADAR'} · ${escapeHtml(a.sym)} · <span class="${isShort ? 'text-red' : 'text-green'}">${isShort ? '▼' : '▲'} ${a.side}</span></strong>
+              <span class="badge ${isReady ? 'badge-green' : 'badge-gold'} mono">Score ${a.score}%</span>
+            </div>
+            <div class="mono text-dim" style="font-size:11px;">
+              ${a.inPoi ? 'DENTRO DEL POI' : `A ${a.distPct.toFixed(2)}% del POI`} · Entrada ${fmtPrice(a.entry, a.sym)} · SL ${fmtPrice(a.sl, a.sym)} · TP2 ${fmtPrice(a.tp2, a.sym)}
+            </div>
+          </div>
+        `);
+      });
+
+      state.githubBotAlerts.forEach(g => {
+        const isShort = String(g.side).toUpperCase() === 'SHORT';
+        cards.push(`
+          <div class="alert-feed-card ${g.ready_to_enter ? 'ready' : ''} ${isShort ? 'short' : ''}" data-alert-open="${escapeHtml(g.sym)}">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:4px;">
+              <strong style="font-size:13px">BOT 24/7 · ${escapeHtml(g.sym)} · <span class="${isShort ? 'text-red' : 'text-green'}">${isShort ? '▼' : '▲'} ${escapeHtml(g.side)}</span></strong>
+              <span class="badge badge-gold mono">Score ${g.score}%</span>
+            </div>
+            <div class="mono text-dim" style="font-size:11px;">
+              Entrada ${fmtPrice(g.entry, g.sym)} · SL ${fmtPrice(g.sl, g.sym)} · TP2 ${fmtPrice(g.tp2, g.sym)}
+            </div>
+          </div>
+        `);
+      });
+
+      if (!cards.length) {
+        feedEl.innerHTML = `
+          <div style="text-align:center;padding:22px 12px;color:var(--text-dim);font-size:12.5px;">
+            <div style="font-size:22px;margin-bottom:6px;color:var(--gold)">◎</div>
+            Ningún par de tu watchlist supera <b>Score ≥ ${state.vigiaMinScore}%</b> a ≤ ${state.vigiaMaxDist}% de su POI en este momento.<br><br>
+            <button type="button" class="btn btn-gold-outline" id="btnAlertsRescanNow" style="padding:7px 12px;font-size:11.5px">↻ Escanear watchlist ahora</button>
+          </div>
+        `;
+      } else {
+        feedEl.innerHTML = cards.join('');
+      }
+    }
+
+    function openWatchModal() {
+      haptic(8);
+      renderWatchMonitorModal();
+      $('watchlistModal').classList.add('show');
+    }
+    function closeWatchModal() { $('watchlistModal').classList.remove('show'); }
+
+    function openAlertsModal() {
+      haptic(8);
+      renderAlertsModal();
+      $('alertsModal').classList.add('show');
+    }
+    function closeAlertsModal() { $('alertsModal').classList.remove('show'); }
+
+    // Wire Vigía & Modal Events
+    $('btnWatchlistMonitor').addEventListener('click', openWatchModal);
+    $('btnSettingsOpenWatchModal').addEventListener('click', openWatchModal);
+    $('btnCloseWatchModal').addEventListener('click', closeWatchModal);
+    $('watchlistModal').addEventListener('click', (e) => { if (e.target === $('watchlistModal')) closeWatchModal(); });
+
+    $('btnAlertsBell').addEventListener('click', openAlertsModal);
+    $('btnCloseAlertsModal').addEventListener('click', closeAlertsModal);
+    $('alertsModal').addEventListener('click', (e) => { if (e.target === $('alertsModal')) closeAlertsModal(); });
+    $('btnSyncGitHubAlerts').addEventListener('click', () => { haptic(8); syncGitHubBotFeed(false); });
+
+    $('topBtcPill').addEventListener('click', () => selectCoin('BTCUSDT', true));
+    $('btnVigiaRescan').addEventListener('click', () => { haptic(10); scanVigiaWatchlist(true); });
+    $('btnModalRescan').addEventListener('click', () => { haptic(10); scanVigiaWatchlist(true); });
+
+    $('btnAddWatchPair').addEventListener('click', () => {
+      let sym = $('inputAddWatchPair').value.trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+      if (!sym) return;
+      if (!sym.endsWith('USDT')) sym += 'USDT';
+      if (state.watchlist.includes(sym)) {
+        showToast(`${sym} ya está en tu watchlist`);
+        return;
+      }
+      state.watchlist.push(sym);
+      saveWatchlist();
+      $('inputAddWatchPair').value = '';
+      haptic(10);
+      showToast(`${sym} añadido al Vigía`);
+      renderWatchMonitorModal();
+      scanVigiaWatchlist(false);
+    });
+
+    $('btnSyncFavsToWatch').addEventListener('click', () => {
+      if (!state.favorites.length) { showToast('No tienes favoritas guardadas'); return; }
+      state.watchlist = Array.from(new Set([...state.watchlist, ...state.favorites])).slice(0, 15);
+      saveWatchlist();
+      haptic(10);
+      showToast(`Watchlist sincronizada (${state.watchlist.length} pares)`);
+      renderWatchMonitorModal();
+      scanVigiaWatchlist(false);
+    });
+
+    $('btnResetDefaultWatch').addEventListener('click', () => {
+      state.watchlist = [...DEFAULT_WATCHLIST];
+      saveWatchlist();
+      haptic(10);
+      showToast('Restaurados los 6 pares del bot');
+      renderWatchMonitorModal();
+      scanVigiaWatchlist(false);
+    });
+
+    $('watchMonitorList').addEventListener('click', (e) => {
+      const delBtn = e.target.closest('[data-mon-del]');
+      if (delBtn) {
+        const sym = delBtn.dataset.monDel;
+        if (state.watchlist.length <= 1) { showToast('Deja al menos 1 par vigilado'); return; }
+        state.watchlist = state.watchlist.filter(s => s !== sym);
+        delete state.vigiaResults[sym];
+        if (state.vigiaSelectedSym === sym) state.vigiaSelectedSym = state.watchlist[0];
+        saveWatchlist();
+        renderWatchMonitorModal();
+        renderVigiaDashboard();
+        updateAlertsIndicators();
+        return;
+      }
+      const openEl = e.target.closest('[data-mon-open]');
+      if (openEl) {
+        state.vigiaSelectedSym = openEl.dataset.monOpen;
+        closeWatchModal();
+        switchTab('vigia');
+        renderVigiaDashboard();
+      }
+    });
+
+    $('alertsFeedList').addEventListener('click', (e) => {
+      if (e.target.closest('#btnAlertsRescanNow')) {
+        closeAlertsModal();
+        scanVigiaWatchlist(true);
+        return;
+      }
+      const card = e.target.closest('[data-alert-open]');
+      if (card) {
+        state.vigiaSelectedSym = card.dataset.alertOpen;
+        closeAlertsModal();
+        switchTab('vigia');
+        renderVigiaDashboard();
+      }
+    });
+
+    $('vigiaQuickStrip').addEventListener('click', (e) => {
+      if (e.target.closest('#btnQuickEditWatch')) { openWatchModal(); return; }
+      const chip = e.target.closest('[data-vigia-pick]');
+      if (chip) {
+        haptic(6);
+        state.vigiaSelectedSym = chip.dataset.vigiaPick;
+        renderVigiaDashboard();
+      }
+    });
+
+    $('vigiaOtherList').addEventListener('click', (e) => {
+      const row = e.target.closest('[data-vigia-pick]');
+      if (row) {
+        haptic(8);
+        state.vigiaSelectedSym = row.dataset.vigiaPick;
+        renderVigiaDashboard();
+        $('appViewport').scrollTo({ top: 0, behavior: 'smooth' });
+      }
+    });
+
+    $('vigiaFeaturedCard').addEventListener('click', async (e) => {
+      const copyRow = e.target.closest('[data-copy-val]');
+      if (copyRow) {
+        const val = copyRow.dataset.copyVal;
+        const lbl = copyRow.dataset.copyLbl || 'Precio';
+        try {
+          await navigator.clipboard.writeText(val);
+          haptic(10);
+          showToast(`${lbl} copiado: ${val}`);
+        } catch { showToast(`${lbl}: ${val}`); }
+        return;
+      }
+      const aiBtn = e.target.closest('[data-vigia-ai]');
+      if (aiBtn) { haptic(8); askVigiaGeminiQuick(aiBtn.dataset.vigiaAi); return; }
+
+      const chartBtn = e.target.closest('[data-vigia-chart]');
+      if (chartBtn) {
+        await selectCoin(chartBtn.dataset.vigiaChart, true);
+        return;
+      }
+
+      const fullBtn = e.target.closest('[data-vigia-full]');
+      if (fullBtn) {
+        await selectCoin(fullBtn.dataset.vigiaFull, false);
+        await runLocalSMCAnalysis(true);
+        return;
+      }
+
+      const copyPlanBtn = e.target.closest('[data-vigia-copy]');
+      if (copyPlanBtn) {
+        const item = state.vigiaResults[copyPlanBtn.dataset.vigiaCopy];
+        if (!item || !item.entry) return;
+        const txt = [
+          `${item.sym} · ${item.side === 'LONG' ? '▲ LONG' : '▼ SHORT'} (Score ${item.score}%)`,
+          `POI: ${item.poi ? item.poi.tag : '--'}`,
+          `Entrada: ${fmtPrice(item.entry, item.sym)}`,
+          `SL: ${fmtPrice(item.sl, item.sym)} (-${item.slPct.toFixed(2)}%)`,
+          `TP1: ${fmtPrice(item.tp1, item.sym)}`,
+          `TP2: ${fmtPrice(item.tp2, item.sym)} (R:R 1:${item.rr2.toFixed(1)})`
+        ].join('\n');
+        try {
+          await navigator.clipboard.writeText(txt);
+          haptic(12);
+          showToast('Parámetros copiados al portapapeles');
+        } catch { showToast('No se pudo copiar automáticamente'); }
+      }
+    });
+
+    ['inputVigiaMinScore', 'inputVigiaMaxDist'].forEach(id => {
+      $(id).addEventListener('change', () => {
+        state.vigiaMinScore = Math.max(40, Math.min(95, parseInt($('inputVigiaMinScore').value, 10) || 68));
+        state.vigiaMaxDist = Math.max(0.2, Math.min(10, parseFloat($('inputVigiaMaxDist').value) || 1.6));
+        localStorage.setItem(LS.VIGIA_MIN_SCORE, String(state.vigiaMinScore));
+        localStorage.setItem(LS.VIGIA_MAX_DIST, String(state.vigiaMaxDist));
+        scanVigiaWatchlist(false);
+        showToast('Umbrales del Vigía actualizados');
+      });
+    });
+
+    window.addEventListener('resize', () => {
+      if (state.activeTab === 'vigia' && state.vigiaSelectedSym && state.vigiaResults[state.vigiaSelectedSym]) {
+        drawVigiaMiniChart(state.vigiaResults[state.vigiaSelectedSym]);
+      }
+    });
+
     // ==================== BOOT ====================
     function init() {
       const savedMargin = localStorage.getItem(LS.MARGIN);
@@ -5525,16 +6822,31 @@ Todos los campos price, entryPrice, sl, tp1, tp2, tp3 deben ser números puros (
       $('chkAutoAnalyze').checked = localStorage.getItem(LS.AUTO_ANALYZE) === '1';
       $('chkHaptics').checked = localStorage.getItem(LS.HAPTICS) !== '0';
 
+      $('inputVigiaMinScore').value = String(state.vigiaMinScore);
+      $('inputVigiaMaxDist').value = String(state.vigiaMaxDist);
+      updateWatchPillUI();
+
       $('riskPairLabel').textContent = state.activeSymbol;
       renderScenariosWithRisk();
       updatePlanSwitchUI();
       updateHistoryBadge();
       syncSettingsUI();
       updateTopBar();
+      renderVigiaDashboard();
 
       loadMarketEcosystem();
-      refreshBtcContext(true);
+      refreshBtcContext(true).then(() => {
+        scanVigiaWatchlist(false);
+        syncGitHubBotFeed(true);
+      });
       fetchSymbolAllTF(state.activeSymbol, true);
+
+      // Gentle background Vigía refresh every 60s when visible on Vigía tab
+      state.vigiaPollTimer = setInterval(() => {
+        if (document.visibilityState === 'visible' && state.activeTab === 'vigia' && !state.vigiaScanning) {
+          scanVigiaWatchlist(false);
+        }
+      }, 60000);
     }
 
     init();

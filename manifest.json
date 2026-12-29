@@ -1,13 +1,13 @@
 {
   "name": "SMC Top-Down Analyzer",
   "short_name": "SMC Analyzer",
-  "description": "Terminal de análisis Smart Money Concepts multi-temporalidad conectada a Binance Futures en vivo y Gemini IA.",
+  "description": "Terminal institucional Smart Money Concepts con Vigía en vivo, VPVR, Order Flow, gráfico interactivo y Gemini IA.",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait-primary",
-  "background_color": "#0B0E11",
-  "theme_color": "#0B0E11",
+  "background_color": "#0A0C0F",
+  "theme_color": "#0A0C0F",
   "categories": [
     "finance",
     "utilities"
